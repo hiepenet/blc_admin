@@ -1,6 +1,10 @@
 # Database Rules — PostgreSQL + Prisma
 
 ## 1. Modeling
+> [!WARNING]
+> **QUY TẮC BẢO TOÀN TRƯỜNG DỮ LIỆU:**
+> Tuyệt đối không tự ý thêm bất kỳ trường dữ liệu nào khác vào các bảng nếu người dùng không yêu cầu. Nghiêm cấm tự động chèn các trường mặc định như `createdAt`, `updatedAt`, `deletedAt` nếu không có chỉ định rõ ràng.
+
 - Model entities around business concepts and explicit relationships.
 - Use primary keys, foreign keys, unique constraints, and `NOT NULL` constraints intentionally.
 - Choose data types deliberately; avoid storing everything as text.

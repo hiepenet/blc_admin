@@ -11,8 +11,12 @@ Build and maintain a production-minded web application using:
 These are the default decisions. Do not replace frameworks, add major infrastructure, or introduce a new architectural style without explicit approval.
 
 ## 2. Mandatory first steps
+> [!IMPORTANT]
+> **QUY TẮC BẮT BUỘC TRƯỚC KHI BẮT ĐẦU:**
+> Trước khi Agent bắt đầu làm bất kỳ việc gì (kể cả phân tích, lập kế hoạch hay thay đổi code), Agent **PHẢI ĐỌC TẤT CẢ CÁC FILE QUY TẮC TRƯỚC** (bao gồm file `AGENTS.md` này, toàn bộ các file trong thư mục `rules/` và `docs/`). Tuyệt đối không được bỏ qua bước đọc quy tắc này.
+
 Before changing code:
-1. Read this file and all relevant files under `docs/` and `rules/`.
+1. Đọc TẤT CẢ các file quy tắc: `AGENTS.md`, `rules/FRONTEND.md`, `rules/BACKEND.md`, `rules/DATABASE.md`, và toàn bộ tài liệu trong `docs/`.
 2. Inspect the existing repository structure, package scripts, dependencies, and current implementation.
 3. Identify the affected frontend, backend, database, and test areas.
 4. State a concise implementation plan for non-trivial tasks.
@@ -57,6 +61,13 @@ Do not assume a file, module, API, schema, or dependency exists. Verify it.
 - Do not add permissive CORS, disable security middleware, or weaken authentication to make a test pass.
 
 ## 7. Database changes
+> [!WARNING]
+> **QUY TẮC BẢO TOÀN TRƯỜNG DỮ LIỆU (STRICT SCHEMA INTEGRITY):**
+> **TUYỆT ĐỐI KHÔNG ĐƯỢC TỰ ĐỘNG THÊM BẤT KỲ TRƯỜNG DỮ LIỆU NÀO KHÁC VÀO DATABASE.**
+> - Chỉ tạo ĐÚNG và ĐỦ các trường dữ liệu được người dùng chỉ định rõ ràng hoặc được mô tả trong hình ảnh/tài liệu yêu cầu.
+> - **Nghiêm cấm tự tiện thêm** các trường dữ liệu ngầm định như `createdAt`, `updatedAt`, `deletedAt`, hoặc bất kỳ trường metadata nào khác nếu người dùng không yêu cầu cụ thể.
+> - Mọi trường dữ liệu mới chỉ được phép thêm khi có sự chỉ định trực tiếp từ người dùng.
+
 - Follow `rules/DATABASE.md`.
 - Use migrations for schema changes. Do not edit production data or run destructive commands without explicit approval.
 - Preserve referential integrity and define appropriate unique constraints and indexes.
