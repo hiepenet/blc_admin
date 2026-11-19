@@ -44,28 +44,28 @@
 - Consumes: PostgreSQL connection string từ biến môi trường `DATABASE_URL`.
 - Produces: REST API server chạy trên cổng `PORT` (mặc định 5000) với endpoint `/api/v1/health`.
 
-- [ ] **Step 1: Khởi tạo `backend/package.json`**
+- [x] **Step 1: Khởi tạo `backend/package.json`**
   - Cấu hình `"type": "module"`, khai báo dependencies: `express`, `cors`, `helmet`, `dotenv`, `zod`, `cookie-parser`, `express-rate-limit`, `jsonwebtoken`, `bcryptjs`, `@prisma/client`.
   - Khai báo devDependencies: `prisma`, `nodemon`, `vitest`, `supertest`.
   - Khai báo scripts: `"dev": "nodemon src/server.js"`, `"start": "node src/server.js"`, `"test": "vitest run"`, `"prisma:generate": "prisma generate"`, `"prisma:migrate": "prisma migrate dev"`.
 
-- [ ] **Step 2: Khởi tạo `backend/prisma/schema.prisma` và `backend/.env.example`**
+- [x] **Step 2: Khởi tạo `backend/prisma/schema.prisma` và `backend/.env.example`**
   - Cấu hình `datasource db` với `provider = "postgresql"` và `generator client` với `provider = "prisma-client-js"`.
   - Tạo model mẫu ban đầu (ví dụ: `User` theo chuẩn `rules/DATABASE.md`).
   - Tạo `backend/.env.example` với `PORT=5000` và `DATABASE_URL=postgresql://postgres:postgres_password@localhost:5432/blc_admin?schema=public`.
 
-- [ ] **Step 3: Viết test mẫu kiểm tra endpoint `/api/v1/health`**
+- [x] **Step 3: Viết test mẫu kiểm tra endpoint `/api/v1/health`**
   - Tạo `backend/tests/unit/health.test.js` kiểm tra endpoint GET `/api/v1/health` trả về status 200 và `{ success: true, data: { status: "ok" } }`.
 
-- [ ] **Step 4: Chạy test để xác nhận test fail (TDD Red)**
+- [x] **Step 4: Chạy test để xác nhận test fail (TDD Red)**
   - Chạy `npm test` trong `backend/` và kiểm tra lỗi do chưa có server/app.
 
-- [ ] **Step 5: Cài đặt dependencies và triển khai `backend/src/app.js` & `backend/src/server.js`**
+- [x] **Step 5: Cài đặt dependencies và triển khai `backend/src/app.js` & `backend/src/server.js`**
   - Chạy `npm install` trong `backend/`.
   - Triển khai `backend/src/app.js` tích hợp middleware an toàn (`helmet`, `cors`, `express.json`) và route `/api/v1/health`.
   - Triển khai `backend/src/server.js` khởi động HTTP listener.
 
-- [ ] **Step 6: Chạy test và build xác thực (TDD Green)**
+- [x] **Step 6: Chạy test và build xác thực (TDD Green)**
   - Chạy `npm test` trong `backend/` để xác nhận test pass.
   - Chạy `npx prisma generate` để đảm bảo Prisma Client được sinh ra thành công.
 
@@ -88,27 +88,27 @@
 - Consumes: REST API backend qua reverse proxy `/api/v1`.
 - Produces: Ứng dụng SPA React hỗ trợ routing, Tailwind styling và build tĩnh vào `dist/`.
 
-- [ ] **Step 1: Khởi tạo `frontend/package.json`**
+- [x] **Step 1: Khởi tạo `frontend/package.json`**
   - Khai báo dependencies: `react`, `react-dom`, `react-router-dom`, `axios`, `@tanstack/react-query`, `lucide-react`, `clsx`, `tailwind-merge`, `react-hook-form`, `@hookform/resolvers`, `zod`.
   - Khai báo devDependencies: `vite`, `@vitejs/plugin-react`, `tailwindcss`, `postcss`, `autoprefixer`, `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`.
   - Khai báo scripts: `"dev": "vite"`, `"build": "vite build"`, `"preview": "vite preview"`, `"test": "vitest run"`.
 
-- [ ] **Step 2: Cấu hình `vite.config.js`, `tailwind.config.js`, `postcss.config.js`**
+- [x] **Step 2: Cấu hình `vite.config.js`, `tailwind.config.js`, `postcss.config.js`**
   - Thiết lập proxy trong `vite.config.js`: forward `/api` về `http://localhost:5000`.
   - Cấu hình content paths cho Tailwind: `"./index.html"`, `"./src/**/*.{js,ts,jsx,tsx}"`.
   - Import Tailwind directives (`@tailwind base; @tailwind components; @tailwind utilities;`) vào `src/styles/index.css`.
 
-- [ ] **Step 3: Viết test mẫu kiểm tra render Component `App`**
+- [x] **Step 3: Viết test mẫu kiểm tra render Component `App`**
   - Tạo `frontend/src/app/App.test.jsx` kiểm tra tiêu đề hoặc layout chính xuất hiện trên DOM.
 
-- [ ] **Step 4: Chạy test để xác nhận test fail**
+- [x] **Step 4: Chạy test để xác nhận test fail**
   - Chạy `npm test` trong `frontend/`.
 
-- [ ] **Step 5: Cài đặt dependencies và triển khai mã nguồn ban đầu cho Frontend**
+- [x] **Step 5: Cài đặt dependencies và triển khai mã nguồn ban đầu cho Frontend**
   - Chạy `npm install` trong `frontend/`.
   - Tạo `frontend/index.html`, `frontend/src/main.jsx`, `frontend/src/app/App.jsx`.
 
-- [ ] **Step 6: Chạy test và verify build Vite**
+- [x] **Step 6: Chạy test và verify build Vite**
   - Chạy `npm test` trong `frontend/` để kiểm tra test pass.
   - Chạy `npm run build` kiểm tra thư mục `dist/` được sinh ra sạch sẽ.
 
@@ -128,18 +128,18 @@
 - Consumes: Quy chuẩn từ `skills/README.md` và các rule trong `rules/`.
 - Produces: Bộ skill cục bộ nằm tại `d:\blc_admin\.agents\skills/` phục vụ AI agent trong toàn bộ vòng đời dự án.
 
-- [ ] **Step 1: Rà soát danh mục skill tối thiểu theo `skills/README.md`**
+- [x] **Step 1: Rà soát danh mục skill tối thiểu theo `skills/README.md`**
   - Đối chiếu 4 nhóm kỹ năng: Frontend, Backend, Database, Security & Quality.
   - Tận dụng các skill sẵn có trong môi trường và tạo playbook chi tiết cho các skill còn thiếu.
 
-- [ ] **Step 2: Khởi tạo thư mục và các file `SKILL.md` chuẩn hóa**
+- [x] **Step 2: Khởi tạo thư mục và các file `SKILL.md` chuẩn hóa**
   - `frontend-design`: Quy tắc thiết kế UI/UX, phân cấp thị giác, token màu sắc, responsive.
   - `nodejs-best-practices`: Quản lý async/await, unhandled promise rejections, graceful shutdown.
   - `api-design`: Chuẩn hóa REST endpoint, response envelope theo `docs/API_CONVENTIONS.md`.
   - `postgresql-prisma`: Migration an toàn, indexing, chống N+1, schema modeling.
   - `security-review`: Review mật khẩu, auth middleware, CORS, token, input validation.
 
-- [ ] **Step 3: Kiểm tra tính hợp lệ của toàn bộ file Skill**
+- [x] **Step 3: Kiểm tra tính hợp lệ của toàn bộ file Skill**
   - Xác nhận mỗi file đều có đầy đủ YAML frontmatter (`name`, `description`) và nội dung hướng dẫn chi tiết.
 
 ---
@@ -151,11 +151,11 @@
 - Verify: `d:\blc_admin\frontend\Dockerfile`
 - Verify: `d:\blc_admin\docker-compose.yml`
 
-- [ ] **Step 1: Chạy test suite ở cả Backend và Frontend**
+- [x] **Step 1: Chạy test suite ở cả Backend và Frontend**
   - Chạy lệnh test ở cả 2 thư mục và xác nhận kết quả 100% pass.
 
-- [ ] **Step 2: Thử nghiệm Build Docker cho Backend & Frontend**
+- [x] **Step 2: Thử nghiệm Build Docker cho Backend & Frontend**
   - Chạy kiểm tra cú pháp Dockerfile và build thử nghiệm để đảm bảo không bị thiếu files hoặc sai lệnh build (`npm ci`, `npm run build`, `prisma generate`).
 
-- [ ] **Step 3: Báo cáo kết quả và tổng kết tài liệu**
+- [x] **Step 3: Báo cáo kết quả và tổng kết tài liệu**
   - Cập nhật tài liệu hướng dẫn khởi chạy trong `README.md` (nếu cần).
