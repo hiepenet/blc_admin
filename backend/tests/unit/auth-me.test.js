@@ -48,4 +48,30 @@ describe('GET /api/v1/auth/me', () => {
     expect(res.body.data.user.email).toBe('thinh@vietqr.vn');
     expect(res.body.data.user.name).toBe('Thinh Nguyen');
   });
+
+  it('should return 403 ACCOUNT_INACTIVE when the user account is Locked', async () => {
+    const token = jwt.sign(
+      { id: 'BLC-008', email: 'duc@vietqr.vn', role: 'Dev', dept: 'IT' },
+      config.jwtSecret,
+      { expiresIn: '1d' }
+    );
+
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'BLC-008',
+      name: 'Đức Nguyễn',
+      email: 'duc@vietqr.vn',
+      phone: '0936382229',
+      dept: 'IT',
+      role: 'Dev',
+      status: 'Locked',
+    });
+
+    const res = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('ACCOUNT_INACTIVE');
+  });
 });

@@ -94,6 +94,10 @@ export async function getCurrentUser(userId) {
     throw new AppError('Không tìm thấy người dùng', 404, 'USER_NOT_FOUND');
   }
 
+  if (user.status !== 'Active') {
+    throw new AppError('Tài khoản đã bị khóa hoặc không hoạt động', 403, 'ACCOUNT_INACTIVE');
+  }
+
   return user;
 }
 

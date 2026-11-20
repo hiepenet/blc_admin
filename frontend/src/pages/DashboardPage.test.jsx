@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import MainLayout from '../layouts/MainLayout.jsx';
 import DashboardPage from './DashboardPage.jsx';
 import { useAuth } from '../app/AuthContext.jsx';
 
@@ -8,14 +10,27 @@ vi.mock('../app/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
 }));
 
-describe('DashboardPage Component', () => {
+function renderDashboardInLayout() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route element={<MainLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/users" element={<div>Users Page</div>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+describe('DashboardPage & MainLayout', () => {
   const mockLogout = vi.fn();
-  const mockUser = {
+  const mockBodUser = {
     id: 'BLC-001',
     name: 'Thinh Nguyen',
     firstName: 'Thinh',
     role: 'BoD',
-    dept: 'Executive',
+    dept: 'BoD',
     phone: '0901234567',
     email: 'thinh@vietqr.vn',
   };
@@ -23,13 +38,15 @@ describe('DashboardPage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAuth.mockReturnValue({
-      user: mockUser,
+      user: mockBodUser,
       logout: mockLogout,
+      isAuthenticated: true,
+      isLoading: false,
     });
   });
 
   it('displays the user avatar icon trigger with user name, role, and initial letter and does not display a standalone Đăng xuất button when closed', () => {
-    render(<DashboardPage />);
+    renderDashboardInLayout();
 
     const trigger = screen.getByRole('button', { name: /Menu tài khoản/i });
     expect(trigger).toBeInTheDocument();
@@ -46,7 +63,7 @@ describe('DashboardPage Component', () => {
   });
 
   it('opens the dropdown with Đổi mật khẩu and Đăng xuất when clicking the user avatar icon', () => {
-    render(<DashboardPage />);
+    renderDashboardInLayout();
 
     const trigger = screen.getByRole('button', { name: /Menu tài khoản/i });
     fireEvent.click(trigger);
@@ -58,7 +75,7 @@ describe('DashboardPage Component', () => {
   });
 
   it('opens the Change Password dialog when clicking Đổi mật khẩu', () => {
-    render(<DashboardPage />);
+    renderDashboardInLayout();
 
     fireEvent.click(screen.getByRole('button', { name: /Menu tài khoản/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Đổi mật khẩu/i }));
@@ -70,12 +87,41 @@ describe('DashboardPage Component', () => {
   });
 
   it('calls logout() when clicking Đăng xuất', () => {
-    render(<DashboardPage />);
+    renderDashboardInLayout();
 
     fireEvent.click(screen.getByRole('button', { name: /Menu tài khoản/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Đăng xuất/i }));
 
     expect(mockLogout).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('shows Quản lý Nhân viên sidebar link (/users) when user role is BoD', () => {
+    renderDashboardInLayout();
+
+    const usersLink = screen.getByRole('link', { name: /Quản lý Nhân viên/i });
+    expect(usersLink).toBeInTheDocument();
+    expect(usersLink).toHaveAttribute('href', '/users');
+  });
+
+  it('hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
+    useAuth.mockReturnValue({
+      user: {
+        ...mockBodUser,
+        id: 'BLC-002',
+        name: 'Duc Nguyen',
+        firstName: 'Duc',
+        role: 'Dev',
+        dept: 'IT',
+      },
+      logout: mockLogout,
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    renderDashboardInLayout();
+
+    expect(screen.getByRole('link', { name: /Dashboard/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
   });
 });

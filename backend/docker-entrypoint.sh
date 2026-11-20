@@ -19,8 +19,5 @@ import('@prisma/client').then(async ({ PrismaClient }) => {
 echo "==> Applying database schema with Prisma..."
 npx prisma db push --skip-generate
 
-echo "==> Seeding initial accounts..."
-node prisma/seeds/seed.js || true
-
 echo "==> Starting backend server..."
 exec "$@"

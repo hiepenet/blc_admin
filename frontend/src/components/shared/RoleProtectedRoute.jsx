@@ -1,0 +1,57 @@
+import React from 'react';
+import { Navigate, Outlet, Link } from 'react-router-dom';
+import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
+import { useAuth } from '../../app/AuthContext.jsx';
+
+export function RoleProtectedRoute({ allowedRoles = [] }) {
+  const { user, isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div
+        role="status"
+        aria-label="Đang kiểm tra quyền truy cập"
+        className="min-h-[60vh] flex items-center justify-center bg-slate-50"
+      >
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!allowedRoles.includes(user?.role)) {
+    return (
+      <div className="p-6 md:p-8 flex items-center justify-center min-h-[70vh]">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mb-4">
+            <ShieldAlert className="w-7 h-7" />
+          </div>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 mb-3">
+            403 Forbidden
+          </span>
+          <h1 className="text-xl font-bold text-slate-900">Không có quyền truy cập</h1>
+          <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+            Tài khoản của bạn không có quyền truy cập vào trang này. Vui lòng liên hệ Ban Giám đốc
+            (BoD) nếu bạn cần được cấp quyền.
+          </p>
+          <div className="mt-6">
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Quay về Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <Outlet />;
+}
+
+export default RoleProtectedRoute;
