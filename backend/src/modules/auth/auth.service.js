@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../../database/prisma.js';
 import { AppError } from '../../errors/AppError.js';
-import { verifyPassword } from '../../utils/hash.js';
+import { verifyPassword, hashPassword } from '../../utils/hash.js';
 import { config } from '../../config/env.js';
 
 export async function login({ email, password }) {
@@ -95,4 +95,44 @@ export async function getCurrentUser(userId) {
   }
 
   return user;
+}
+
+export async function changePassword(userId, { currentPassword, newPassword }) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      status: true,
+      hashPassword: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError('Không tìm thấy người dùng', 404, 'USER_NOT_FOUND');
+  }
+
+  if (user.status !== 'Active') {
+    throw new AppError('Tài khoản đã bị khóa hoặc không hoạt động', 403, 'ACCOUNT_INACTIVE');
+  }
+
+  const isMatch = await verifyPassword(currentPassword, user.hashPassword);
+  if (!isMatch) {
+    throw new AppError('Mật khẩu hiện tại không chính xác', 400, 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const newHashPassword = await hashPassword(newPassword);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      hashPassword: newHashPassword,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return {
+    message: 'Đổi mật khẩu thành công',
+  };
 }

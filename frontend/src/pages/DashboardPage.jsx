@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -9,16 +9,18 @@ import {
   Bell,
   Search,
   CheckCircle2,
-  LogOut,
   User as UserIcon,
   Phone,
   Briefcase,
   Building,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
+import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
+import { ChangePasswordModal } from '../features/auth/components/ChangePasswordModal.jsx';
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
   const stats = [
     { label: 'Total Revenue', value: '$124,592', change: '+12.5%', positive: true },
@@ -79,23 +81,14 @@ export default function DashboardPage() {
 
         {/* User Card in Sidebar Bottom */}
         <div className="p-3 bg-slate-800/80 rounded-xl mt-4 border border-slate-700/50">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shrink-0">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <div className="min-w-0 truncate">
-                <p className="text-xs font-semibold text-slate-200 truncate">{user?.name || 'Nhân viên'}</p>
-                <p className="text-[11px] text-slate-400 truncate">{user?.role || 'Staff'}</p>
-              </div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shrink-0">
+              {(user?.firstName || user?.name || 'U').trim().charAt(0).toUpperCase()}
             </div>
-            <button
-              onClick={logout}
-              title="Đăng xuất"
-              className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700/50 rounded-lg transition-colors cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="min-w-0 truncate">
+              <p className="text-xs font-semibold text-slate-200 truncate">{user?.name || 'Nhân viên'}</p>
+              <p className="text-[11px] text-slate-400 truncate">{user?.role || 'Staff'}</p>
+            </div>
           </div>
         </div>
       </aside>
@@ -124,19 +117,12 @@ export default function DashboardPage() {
               <Bell className="w-5 h-5" />
               <span className="w-2 h-2 bg-blue-600 rounded-full absolute top-1.5 right-1.5 ring-2 ring-white"></span>
             </button>
-            <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-semibold text-slate-800 leading-none">{user?.name}</p>
-                <p className="text-xs text-slate-500 mt-1">{user?.email}</p>
-              </div>
-              <button
-                onClick={logout}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Đăng xuất</span>
-              </button>
-            </div>
+
+            <UserMenuDropdown
+              user={user}
+              onOpenChangePassword={() => setIsChangePasswordOpen(true)}
+              onLogout={logout}
+            />
           </div>
         </header>
 
@@ -215,6 +201,11 @@ export default function DashboardPage() {
           </section>
         </div>
       </main>
+
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+      />
     </div>
   );
 }

@@ -14,6 +14,9 @@ These are the default decisions. Do not replace frameworks, add major infrastruc
 > [!IMPORTANT]
 > **QUY TẮC BẮT BUỘC TRƯỚC KHI BẮT ĐẦU:**
 > Trước khi Agent bắt đầu làm bất kỳ việc gì (kể cả phân tích, lập kế hoạch hay thay đổi code), Agent **PHẢI ĐỌC TẤT CẢ CÁC FILE QUY TẮC TRƯỚC** (bao gồm file `AGENTS.md` này, toàn bộ các file trong thư mục `rules/` và `docs/`). Tuyệt đối không được bỏ qua bước đọc quy tắc này.
+>
+> **LƯU Ý THỰC THI KẾ HOẠCH:**
+> Khi thực thi kế hoạch triển khai (implementation plan), Agent **nên chạy nhiều subagent song song** (chia theo các task/vai trò độc lập như triển khai, kiểm thử, review, build/E2E) để tăng tốc độ và đảm bảo chất lượng kiểm tra độc lập.
 
 Before changing code:
 1. Đọc TẤT CẢ các file quy tắc: `AGENTS.md`, `rules/FRONTEND.md`, `rules/BACKEND.md`, `rules/DATABASE.md`, và toàn bộ tài liệu trong `docs/`.

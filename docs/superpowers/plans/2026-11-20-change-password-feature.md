@@ -49,17 +49,17 @@
   - `hashPassword(plainPassword: string) -> Promise<string>` trong `backend/src/utils/hash.js`
   - `changePasswordSchema` trong `backend/src/modules/auth/auth.validator.js` nhận `{ currentPassword, newPassword, confirmPassword }`
 
-- [ ] **Step 1: Viết unit test kiểm tra `hashPassword` và `changePasswordSchema` (TDD Red)**
+- [x] **Step 1: Viết unit test kiểm tra `hashPassword` và `changePasswordSchema` (TDD Red)**
   - Tạo `backend/tests/unit/change-password.test.js` kiểm tra:
     - `hashPassword('newpass123')` trả về chuỗi bcrypt bắt đầu bằng `$2` và `verifyPassword('newpass123', hashed)` trả về `true`.
     - `changePasswordSchema.parse` chấp nhận payload hợp lệ `{ currentPassword, newPassword, confirmPassword }`.
     - `changePasswordSchema.parse` từ chối khi `newPassword.length < 6`, khi `confirmPassword !== newPassword`, hoặc khi `newPassword === currentPassword`.
 
-- [ ] **Step 2: Chạy test xác nhận fail**
+- [x] **Step 2: Chạy test xác nhận fail**
   - Chạy: `cd backend && npm test`
   - Kết quả mong đợi: FAIL vì `hashPassword` và `changePasswordSchema` chưa tồn tại.
 
-- [ ] **Step 3: Triển khai `hashPassword` và `changePasswordSchema`**
+- [x] **Step 3: Triển khai `hashPassword` và `changePasswordSchema`**
   - Trong `backend/src/utils/hash.js`: thêm `export async function hashPassword(plainPassword)` gọi `bcrypt.hash(String(plainPassword), 10)`.
   - Trong `backend/src/modules/auth/auth.validator.js`: thêm `changePasswordSchema` với các ràng buộc:
     - `currentPassword`: string, tối thiểu 1 ký tự (`'Vui lòng nhập mật khẩu hiện tại'`).
@@ -68,7 +68,7 @@
     - `.refine`: `confirmPassword === newPassword` (path: `['confirmPassword']`, message: `'Mật khẩu xác nhận không khớp'`).
     - `.refine`: `newPassword !== currentPassword` (path: `['newPassword']`, message: `'Mật khẩu mới không được trùng với mật khẩu hiện tại'`).
 
-- [ ] **Step 4: Chạy test xác nhận pass (TDD Green)**
+- [x] **Step 4: Chạy test xác nhận pass (TDD Green)**
   - Chạy: `cd backend && npm test`
   - Kết quả mong đợi: PASS toàn bộ test mới.
 
@@ -88,7 +88,7 @@
   - `changePassword(userId, { currentPassword, newPassword }) -> Promise<{ message: string }>` trong `auth.service.js`
   - Endpoint `PUT /api/v1/auth/change-password` trả về HTTP `200`: `{ success: true, data: { message: 'Đổi mật khẩu thành công' }, meta: {} }`.
 
-- [ ] **Step 1: Bổ sung route/integration tests vào `backend/tests/unit/change-password.test.js` (TDD Red)**
+- [x] **Step 1: Bổ sung route/integration tests vào `backend/tests/unit/change-password.test.js` (TDD Red)**
   - Kiểm tra các kịch bản:
     1. Thành công (`200`) khi user có mật khẩu cũ mã hóa SHA-256 -> gọi `prisma.user.update` với `hashPassword` là chuỗi bcrypt mới và response không chứa `hashPassword`.
     2. Thành công (`200`) khi user có mật khẩu cũ mã hóa bcrypt.
@@ -98,11 +98,11 @@
     6. Thất bại (`403`, `ACCOUNT_INACTIVE`) khi tài khoản có `status !== 'Active'`.
     7. Thất bại (`404`, `USER_NOT_FOUND`) khi không tìm thấy user trong DB.
 
-- [ ] **Step 2: Chạy test xác nhận fail**
+- [x] **Step 2: Chạy test xác nhận fail**
   - Chạy: `cd backend && npm test`
   - Kết quả mong đợi: FAIL vì route `PUT /api/v1/auth/change-password` chưa tồn tại (trả về 404).
 
-- [ ] **Step 3: Triển khai Service, Controller và Route**
+- [x] **Step 3: Triển khai Service, Controller và Route**
   - `backend/src/modules/auth/auth.service.js`: thêm `export async function changePassword(userId, { currentPassword, newPassword })`:
     - Tìm user bằng `prisma.user.findUnique({ where: { id: userId } })`. Nếu không có -> `AppError('Không tìm thấy người dùng', 404, 'USER_NOT_FOUND')`.
     - Kiểm tra `user.status !== 'Active'` -> `AppError('Tài khoản đã bị khóa hoặc không hoạt động', 403, 'ACCOUNT_INACTIVE')`.
@@ -113,7 +113,7 @@
   - `backend/src/modules/auth/auth.controller.js`: thêm `export async function changePassword(req, res, next)` parse `changePasswordSchema.parse(req.body)`, gọi `authService.changePassword(req.user.id, validatedData)`, trả về `200` theo chuẩn envelope.
   - `backend/src/modules/auth/auth.routes.js`: thêm `changePasswordLimiter` (tối đa 5 request / 15 phút, bỏ qua giới hạn hoặc đặt giới hạn cao khi `NODE_ENV === 'test'` nếu cần để tránh ảnh hưởng unit test), đăng ký `router.put('/change-password', authenticate, changePasswordLimiter, authController.changePassword)`.
 
-- [ ] **Step 4: Chạy toàn bộ Backend test suite xác nhận pass (TDD Green)**
+- [x] **Step 4: Chạy toàn bộ Backend test suite xác nhận pass (TDD Green)**
   - Chạy: `cd backend && npm test`
   - Kết quả mong đợi: 100% test files và test cases PASS.
 
@@ -131,10 +131,10 @@
   - `changePasswordApi({ currentPassword, newPassword, confirmPassword }) -> Promise<{ message: string }>`
   - `changePasswordSchema` cho React Hook Form `zodResolver`.
 
-- [ ] **Step 1: Thêm `changePasswordApi` vào `frontend/src/features/auth/api/authApi.js`**
+- [x] **Step 1: Thêm `changePasswordApi` vào `frontend/src/features/auth/api/authApi.js`**
   - Gọi `apiClient.put('/auth/change-password', { currentPassword, newPassword, confirmPassword })` và trả về `response.data.data`.
 
-- [ ] **Step 2: Tạo `frontend/src/features/auth/schemas/changePasswordSchema.js`**
+- [x] **Step 2: Tạo `frontend/src/features/auth/schemas/changePasswordSchema.js`**
   - Định nghĩa schema Zod đồng bộ quy tắc với Backend:
     - `currentPassword`: bắt buộc nhập.
     - `newPassword`: tối thiểu 6 ký tự.
@@ -158,7 +158,7 @@
   - `<UserMenuDropdown user={user} onOpenChangePassword={fn} onLogout={fn} />`
   - `<ChangePasswordModal isOpen={boolean} onClose={fn} />`
 
-- [ ] **Step 1: Viết component tests cho `UserMenuDropdown` và `ChangePasswordModal` (TDD Red)**
+- [x] **Step 1: Viết component tests cho `UserMenuDropdown` và `ChangePasswordModal` (TDD Red)**
   - `UserMenuDropdown.test.jsx`:
     - Hiển thị tên người dùng (`Thinh Nguyen`), vai trò (`BoD`), và avatar chữ cái đầu (`T`), mặc định không hiển thị mục `Đổi mật khẩu` / `Đăng xuất`.
     - Khi click vào nút avatar/profile -> hiển thị `Đổi mật khẩu` và `Đăng xuất`.
@@ -172,11 +172,11 @@
     - Submit hợp lệ -> gọi `changePasswordApi` đúng payload, hiển thị thông báo thành công và reset form.
     - Khi API báo lỗi (ví dụ sai mật khẩu cũ) -> hiển thị thông báo lỗi trên banner trong modal.
 
-- [ ] **Step 2: Chạy test frontend xác nhận fail**
+- [x] **Step 2: Chạy test frontend xác nhận fail**
   - Chạy: `cd frontend && npm test`
   - Kết quả mong đợi: FAIL vì 2 component chưa tồn tại.
 
-- [ ] **Step 3: Triển khai `UserMenuDropdown.jsx` theo đúng thiết kế ảnh mẫu**
+- [x] **Step 3: Triển khai `UserMenuDropdown.jsx` theo đúng thiết kế ảnh mẫu**
   - Giao diện nút trigger (ngăn cách bên trái bằng `border-l border-slate-200 pl-4`):
     - Khối chữ căn phải: Tên người dùng (`font-semibold text-sm text-slate-900 leading-tight`) + Role bên dưới (`text-xs text-slate-500 leading-tight mt-0.5`).
     - Vòng tròn Avatar (`w-10 h-10 rounded-full bg-blue-50 border border-blue-200 text-blue-600 font-semibold text-sm flex items-center justify-center`), lấy chữ cái đầu từ `user?.firstName || user?.name` viết hoa.
@@ -186,7 +186,7 @@
     - Nút `Đăng xuất`: chữ `text-red-600 hover:bg-red-50/60`, căn trái, padding thoáng (`px-5 py-3`).
   - Dùng `useRef` + `useEffect` lắng nghe sự kiện `mousedown` bên ngoài và `keydown` phím `Escape` để đóng menu; gắn thuộc tính accessibility (`aria-haspopup="menu"`, `aria-expanded`).
 
-- [ ] **Step 4: Triển khai `ChangePasswordModal.jsx`**
+- [x] **Step 4: Triển khai `ChangePasswordModal.jsx`**
   - Overlay nền mờ (`fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4`).
   - Card Modal nền trắng bo góc, nút đóng (X) ở góc trên phải, hỗ trợ đóng bằng phím `Escape`.
   - 3 trường mật khẩu (`Mật khẩu hiện tại`, `Mật khẩu mới`, `Xác nhận mật khẩu mới`) đều có icon Lock và nút toggle ẩn/hiện mật khẩu (`Eye`/`EyeOff`).
@@ -194,12 +194,12 @@
   - Nút `Hủy` và nút `Cập nhật mật khẩu` (có spinner `Loader2`, disable chống duplicate submit khi `isSubmitting`).
   - Tự động reset form khi đóng modal hoặc sau khi cập nhật thành công.
 
-- [ ] **Step 5: Cập nhật `DashboardPage.jsx`**
+- [x] **Step 5: Cập nhật `DashboardPage.jsx`**
   - Thay thế cụm hiển thị user + nút `Đăng xuất` ở Top Navbar bằng `<UserMenuDropdown />`.
   - Loại bỏ nút `LogOut` rời ở góc dưới Sidebar để thống nhất thao tác tài khoản (Đổi mật khẩu & Đăng xuất) qua icon Avatar ở Header.
   - Quản lý state `isChangePasswordOpen` và render `<ChangePasswordModal isOpen={isChangePasswordOpen} onClose={() => setIsChangePasswordOpen(false)} />`.
 
-- [ ] **Step 6: Chạy test & build Frontend xác nhận pass (TDD Green)**
+- [x] **Step 6: Chạy test & build Frontend xác nhận pass (TDD Green)**
   - Chạy: `cd frontend && npm test && npm run build`
   - Kết quả mong đợi: 100% test pass và `vite build` thành công không có lỗi.
 
@@ -210,13 +210,13 @@
 **Files:**
 - Verify: Toàn bộ Backend, Frontend và Docker Compose stack.
 
-- [ ] **Step 1: Chạy lại toàn bộ test suites**
+- [x] **Step 1: Chạy lại toàn bộ test suites**
   - Chạy `npm test` trong `backend/` và `npm test && npm run build` trong `frontend/`.
 
-- [ ] **Step 2: Rebuild và khởi động lại Docker containers**
+- [x] **Step 2: Rebuild và khởi động lại Docker containers**
   - Chạy `docker compose up -d --build` tại `d:\blc_admin`.
   - Kiểm tra `docker compose ps` xác nhận các container chạy `Up (healthy)`.
 
-- [ ] **Step 3: Kiểm thử End-to-End thực tế**
+- [x] **Step 3: Kiểm thử End-to-End thực tế**
   - Test API `PUT http://localhost/api/v1/auth/change-password` với token của `thinh@vietqr.vn` (mật khẩu cũ `0913552688` -> mật khẩu mới -> thử đăng nhập lại bằng mật khẩu mới -> đổi lại nếu cần để giữ sạch dữ liệu test).
   - Kiểm tra giao diện trên trình duyệt tại `http://localhost`: xác nhận cụm Avatar Dropdown giống ảnh mẫu, click mở `Đổi mật khẩu` / `Đăng xuất`, mở Modal đổi mật khẩu hoạt động mượt mà.

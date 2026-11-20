@@ -9,6 +9,13 @@ export function hashSha256(plainText) {
 }
 
 /**
+ * Hash a plain text password using bcrypt (cost factor 10).
+ */
+export async function hashPassword(plainPassword) {
+  return bcrypt.hash(String(plainPassword), 10);
+}
+
+/**
  * Verify a plain text password against a stored hash (supporting both SHA-256 and bcrypt).
  */
 export async function verifyPassword(plainPassword, storedHash) {

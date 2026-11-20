@@ -14,3 +14,12 @@ export async function logoutApi() {
   const response = await apiClient.post('/auth/logout');
   return response.data.data;
 }
+
+export async function changePasswordApi({ currentPassword, newPassword, confirmPassword }) {
+  const response = await apiClient.put('/auth/change-password', {
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  });
+  return response.data.data;
+}
