@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "node prisma/seeds/seed.js"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",

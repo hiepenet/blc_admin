@@ -3,18 +3,12 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 import App from './App';
 
-describe('App Component', () => {
-  it('renders the BLC Admin Dashboard heading', () => {
+describe('App Routing & Authentication Gate', () => {
+  it('redirects unauthenticated users to the LoginPage by default', () => {
     render(<App />);
-    const heading = screen.getByRole('heading', { level: 1, name: /BLC Admin Dashboard/i });
-    expect(heading).toBeInTheDocument();
-  });
-
-  it('renders navigation links and operational status', () => {
-    render(<App />);
-    expect(screen.getByRole('link', { name: /Dashboard/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Users/i })).toBeInTheDocument();
-    expect(screen.getByText('Operational')).toBeInTheDocument();
-    expect(screen.getByText('Platform Environment')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /BLC Admin Portal/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email tài khoản/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Nhập mật khẩu/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đăng nhập/i })).toBeInTheDocument();
   });
 });

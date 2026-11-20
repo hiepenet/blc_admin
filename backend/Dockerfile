@@ -34,16 +34,17 @@ RUN apk add --no-cache openssl dumb-init
 ENV NODE_ENV=production
 ENV PORT=5000
 
-# Run with least-privilege user
-USER node
-
 # Copy required assets from builder
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/prisma ./prisma
 COPY --chown=node:node --from=builder /app/src ./src
+COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
+
+# Run with least-privilege user
+USER node
 
 EXPOSE 5000
 
-ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "./docker-entrypoint.sh"]
 CMD ["node", "src/server.js"]

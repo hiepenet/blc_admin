@@ -1,19 +1,33 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import 'dotenv/config';
+import { ZodError } from 'zod';
+import authRoutes from './modules/auth/auth.routes.js';
 
 const app = express();
 
 app.use(helmet());
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost')
+  .split(',')
+  .map((origin) => origin.trim());
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     credentials: true,
   })
 );
+app.use(cookieParser());
 app.use(express.json());
 
+// API Routes
 app.get('/api/v1/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -24,6 +38,8 @@ app.get('/api/v1/health', (req, res) => {
     meta: {},
   });
 });
+
+app.use('/api/v1/auth', authRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -39,12 +55,23 @@ app.use((req, res) => {
 
 // Centralized error handler
 app.use((err, req, res, next) => {
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: err.errors[0]?.message || 'Dữ liệu không hợp lệ',
+        details: err.errors,
+      },
+    });
+  }
+
   const statusCode = err.status || err.statusCode || 500;
   res.status(statusCode).json({
     success: false,
     error: {
       code: err.code || 'INTERNAL_SERVER_ERROR',
-      message: statusCode === 500 ? 'Internal server error' : err.message,
+      message: statusCode === 500 && process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message,
       details: err.details || [],
     },
   });
