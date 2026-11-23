@@ -1,3 +1,306 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Vivid Solid Sonner Toast Colors */
+[data-sonner-toast][data-type="success"] {
+  background-color: #16a34a !important;
+  border-color: #15803d !important;
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="error"] {
+  background-color: #dc2626 !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="warning"] {
+  background-color: #d97706 !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="info"] {
+  background-color: #2563eb !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-title],
+[data-sonner-toast][data-type="success"] [data-description],
+[data-sonner-toast][data-type="success"] [data-icon],
+[data-sonner-toast][data-type="error"] [data-title],
+[data-sonner-toast][data-type="error"] [data-description],
+[data-sonner-toast][data-type="error"] [data-icon],
+[data-sonner-toast][data-type="warning"] [data-title],
+[data-sonner-toast][data-type="warning"] [data-description],
+[data-sonner-toast][data-type="warning"] [data-icon],
+[data-sonner-toast][data-type="info"] [data-title],
+[data-sonner-toast][data-type="info"] [data-description],
+[data-sonner-toast][data-type="info"] [data-icon] {
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-close-button],
+[data-sonner-toast][data-type="error"] [data-close-button],
+[data-sonner-toast][data-type="warning"] [data-close-button],
+[data-sonner-toast][data-type="info"] [data-close-button] {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #ffffff !important;
+}
+
+[data-sonner-toast][data-type="success"] [data-close-button]:hover,
+[data-sonner-toast][data-type="error"] [data-close-button]:hover,
+[data-sonner-toast][data-type="warning"] [data-close-button]:hover,
+[data-sonner-toast][data-type="info"] [data-close-button]:hover {
+  background-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* Task Rich Text Editor (TipTap) Typography */
+.task-rte-content {
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.task-rte-content > * + * {
+  margin-top: 0.6rem;
+}
+
+.task-rte-content h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.task-rte-content h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.4;
+  margin-top: 0.9rem;
+  margin-bottom: 0.35rem;
+}
+
+.task-rte-content h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.45;
+  margin-top: 0.75rem;
+  margin-bottom: 0.3rem;
+}
+
+.task-rte-content h4 {
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.task-rte-content p {
+  margin: 0.35rem 0;
+  color: #1e293b;
+}
+
+.task-rte-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.45rem 0;
+}
+
+.task-rte-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.45rem 0;
+}
+
+.task-rte-content li {
+  margin: 0.2rem 0;
+}
+
+.task-rte-content li > p {
+  margin: 0.15rem 0;
+}
+
+.task-rte-content blockquote {
+  border-left: 3px solid #3b82f6;
+  background-color: #f8fafc;
+  color: #475569;
+  padding: 0.5rem 0.875rem;
+  margin: 0.65rem 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.task-rte-content strong,
+.task-rte-content b {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.task-rte-content em,
+.task-rte-content i {
+  font-style: italic;
+}
+
+.task-rte-content u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.task-rte-content s {
+  text-decoration: line-through;
+  color: #64748b;
+}
+
+.task-rte-content a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.task-rte-content a:hover {
+  color: #1d4ed8;
+}
+
+.task-rte-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  padding: 0.125rem 0.35rem;
+  border-radius: 0.35rem;
+}
+
+.task-rte-content pre {
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.task-rte-content pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.task-rte-content hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 0.9rem 0;
+}
+
+.task-rte-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+}
+
+.task-rte-content th,
+.task-rte-content td {
+  border: 1px solid #cbd5e1;
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.task-rte-content th {
+  background-color: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.task-rte-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Segmented 5-part progress slider overlay */
+.task-progress-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+
+.task-progress-range:focus {
+  outline: none;
+}
+
+.task-progress-range::-webkit-slider-runnable-track {
+  height: 10px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.task-progress-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -4px;
+  border-radius: 9999px;
+  background-color: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.task-progress-range.is-complete::-webkit-slider-thumb {
+  background-color: #10b981;
+}
+
+.task-progress-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.task-progress-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), 0 1px 4px rgba(15, 23, 42, 0.28);
+}
+
+.task-progress-range::-moz-range-track {
+  height: 10px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.task-progress-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: #2563eb;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.task-progress-range.is-complete::-moz-range-thumb {
+  background-color: #10b981;
+}
+
+.task-progress-range:disabled {
+  cursor: not-allowed;
+}
+
+.task-progress-range:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  transform: none;
+  opacity: 0.85;
+}
+
+.task-progress-range:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+  opacity: 0.85;
+}

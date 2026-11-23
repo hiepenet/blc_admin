@@ -3,13 +3,12 @@ import {
   UserPlus,
   Search,
   Filter,
-  CheckCircle2,
-  X,
   Lock,
   Unlock,
   AlertCircle,
   Loader2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../../../app/AuthContext.jsx';
 import { getUsersApi, updateUserStatusApi } from '../api/usersApi.js';
 import { DEPT_OPTIONS } from '../constants/userOptions.js';
@@ -36,13 +35,12 @@ export default function UsersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  // Modal & feedback state
+  // Modal state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState('');
-  const [feedbackMessage, setFeedbackMessage] = useState('');
 
   // Debounce search input (250ms)
   useEffect(() => {
@@ -143,14 +141,14 @@ export default function UsersPage() {
   };
 
   const handleCreateSuccess = (createdUser) => {
-    setFeedbackMessage(
+    toast.success(
       `Đã tạo tài khoản nhân viên ${createdUser?.name || ''} (${createdUser?.id || ''}) thành công.`
     );
     triggerRefresh();
   };
 
   const handleUpdateSuccess = (updatedUser) => {
-    setFeedbackMessage(
+    toast.success(
       `Đã cập nhật thông tin nhân viên ${updatedUser?.name || ''} (${updatedUser?.id || ''}) thành công.`
     );
     triggerRefresh();
@@ -170,7 +168,7 @@ export default function UsersPage() {
 
     try {
       await updateUserStatusApi(statusTarget.id, nextStatus);
-      setFeedbackMessage(
+      toast.success(
         nextStatus === 'Locked'
           ? `Đã khóa tài khoản ${statusTarget.name} (${statusTarget.id}).`
           : `Đã mở khóa tài khoản ${statusTarget.name} (${statusTarget.id}).`
@@ -178,7 +176,9 @@ export default function UsersPage() {
       setStatusTarget(null);
       triggerRefresh();
     } catch (err) {
-      setStatusError(err.message || 'Không thể cập nhật trạng thái tài khoản.');
+      const errMessage = err.message || 'Không thể cập nhật trạng thái tài khoản.';
+      setStatusError(errMessage);
+      toast.error(errMessage);
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -208,27 +208,6 @@ export default function UsersPage() {
           + Thêm nhân viên
         </button>
       </div>
-
-      {/* Feedback Toast Banner */}
-      {feedbackMessage && (
-        <div
-          role="status"
-          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-emerald-800 text-sm"
-        >
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{feedbackMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedbackMessage('')}
-            aria-label="Đóng thông báo"
-            className="p-1 text-emerald-600 hover:text-emerald-800 rounded-lg cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {/* Search & Department Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">

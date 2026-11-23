@@ -28,19 +28,94 @@ enum Dept {
   BoD         @map("BoD")
 }
 
+enum TaskTypePriority {
+  P0 @map("0")
+  P1 @map("1")
+}
+
+enum TaskPriority {
+  Low    @map("Low")
+  Medium @map("Medium")
+  High   @map("High")
+  Urgent @map("Urgent")
+}
+
+enum TaskStatus {
+  Draft       @map("Draft")
+  To_Do       @map("To Do")
+  In_Progress @map("In Progress")
+  Completed   @map("Completed")
+}
+
 model User {
-  id            String    @id @default(dbgenerated("('BLC-' || lpad(nextval('users_id_seq'::regclass)::text, 3, '0'))")) @map("ID") @db.VarChar(20)
-  name          String    @map("Name") @db.VarChar(100)
-  firstName     String?   @map("First_Name") @db.VarChar(100)
-  email         String    @unique @map("Email") @db.VarChar(255)
-  phone         String?   @map("Phone") @db.VarChar(20)
-  dept          Dept      @map("Dept")
-  role          Role      @map("Role")
-  status        String    @default("Active") @map("Status") @db.VarChar(50)
-  lastLoginTime DateTime? @map("Last_Login_Time") @db.Timestamptz(6)
-  maxOffDays    Int       @default(12) @map("Max_Off_Days")
-  hashPassword  String    @map("HashPassword") @db.VarChar(255)
-  github        String?   @map("github") @db.VarChar(255)
+  id              String    @id @default(dbgenerated("('BLC-' || lpad(nextval('users_id_seq'::regclass)::text, 3, '0'))")) @map("ID") @db.VarChar(20)
+  name            String    @map("Name") @db.VarChar(100)
+  firstName       String?   @map("First_Name") @db.VarChar(100)
+  email           String    @unique @map("Email") @db.VarChar(255)
+  phone           String?   @map("Phone") @db.VarChar(20)
+  dept            Dept      @map("Dept")
+  role            Role      @map("Role")
+  status          String    @default("Active") @map("Status") @db.VarChar(50)
+  lastLoginTime   DateTime? @map("Last_Login_Time") @db.Timestamptz(6)
+  maxOffDays      Int       @default(12) @map("Max_Off_Days")
+  hashPassword    String    @map("HashPassword") @db.VarChar(255)
+  github          String?   @map("github") @db.VarChar(255)
+
+  assignedTasks   Task[]    @relation("TaskAssignee")
+  createdTasks    Task[]    @relation("TaskCreator")
+  supervisedTasks Task[]    @relation("TaskSupervisor")
 
   @@map("users")
+}
+
+model TaskType {
+  typeId          String           @id @map("type_id") @db.VarChar(50)
+  typeName        String           @map("type_name") @db.VarChar(100)
+  typeDescription String?          @map("type_description") @db.Text
+  typePriority    TaskTypePriority @default(P0) @map("type_priority")
+
+  tasks           Task[]
+
+  @@map("task_types")
+}
+
+model Task {
+  id                       String       @id @map("ID") @db.VarChar(50)
+  title                    String       @map("Title") @db.VarChar(255)
+  description              String?      @map("Description") @db.Text
+  type                     String       @map("Type") @db.VarChar(50)
+  priority                 TaskPriority @default(Medium) @map("Priority")
+  status                   TaskStatus   @default(Draft) @map("Status")
+  assignee                 String?      @map("Assignee") @db.VarChar(20)
+  assigneeSeenAt           DateTime?    @map("Assignee_Seen_At") @db.Timestamptz(6)
+  createdBy                String?      @map("Created_By") @db.VarChar(20)
+  collaborators            Json?        @map("Collaborators")
+  supervisor               String?      @map("Supervisor") @db.VarChar(20)
+  createdAt                DateTime     @default(now()) @map("Created_At") @db.Timestamptz(6)
+  accepted                 Boolean      @default(false) @map("Accepted")
+  startDate                DateTime?    @map("StartDate") @db.Date
+  deadline                 DateTime?    @map("Deadline") @db.Date
+  aiReviewAt               Json?        @map("AI_Review_At")
+  aiSmartScores            Json?        @map("AI_Smart_Scores")
+  aiImprovementSuggestions Json?        @map("AI_Improvement_Suggestions")
+  aiResolveSuggestions     Json?        @map("AI_Resolve_Suggestions")
+  aiReviewCount            Int          @default(0) @map("AI_Review_Count")
+  duration                 Float?       @map("Duration")
+  progress                 Int          @default(0) @map("Progress")
+  updatedAt                DateTime     @updatedAt @map("Updated_At") @db.Timestamptz(6)
+  attachedUrls             Json?        @map("Attached_URLs")
+
+  taskType                 TaskType     @relation(fields: [type], references: [typeId], onDelete: Restrict)
+  assigneeUser             User?        @relation("TaskAssignee", fields: [assignee], references: [id], onDelete: SetNull)
+  creatorUser              User?        @relation("TaskCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  supervisorUser           User?        @relation("TaskSupervisor", fields: [supervisor], references: [id], onDelete: SetNull)
+
+  @@index([type])
+  @@index([status])
+  @@index([priority])
+  @@index([assignee])
+  @@index([createdBy])
+  @@index([supervisor])
+  @@index([deadline])
+  @@map("tasks")
 }

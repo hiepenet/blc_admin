@@ -6,6 +6,7 @@ import 'dotenv/config';
 import { ZodError } from 'zod';
 import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
+import tasksRoutes from './modules/tasks/tasks.routes.js';
 
 const app = express();
 
@@ -27,7 +28,7 @@ app.use(
   })
 );
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: '256kb' }));
 
 // API Routes
 app.get('/api/v1/health', (req, res) => {
@@ -43,6 +44,7 @@ app.get('/api/v1/health', (req, res) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', usersRoutes);
+app.use('/api/v1/tasks', tasksRoutes);
 
 // 404 handler
 app.use((req, res) => {

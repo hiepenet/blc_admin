@@ -73,6 +73,7 @@ Adapt to the current repository; do not move everything just to match this examp
 - Support keyboard navigation, visible focus, semantic HTML, and accessible labels.
 - Provide responsive layouts for agreed breakpoints.
 - Include loading, empty, error, and success feedback.
+- **Toast notifications (`sonner`)**: All action feedback notifications (create/update/delete success, API/network errors, warnings, info) MUST use `sonner` (`toast.success`, `toast.error`, `toast.warning`, `toast.info`) with a single global `<Toaster position="top-right" closeButton toastOptions={...} />` mounted at `frontend/src/app/App.jsx` enforcing the mandatory vivid solid palette with white text (`#FFFFFF`) and high-contrast close button (do NOT rely on pale default `richColors`): Success `#16A34A` (`bg-green-600`), Error `#DC2626` (`bg-red-600`), Warning `#D97706` (`bg-amber-600`), Info `#2563EB` (`bg-blue-600`). Do NOT build ad-hoc dismissible page-level alert banners for transient success/error feedback; keep inline field-level validation errors inside forms and persistent blocking/retry states (e.g., failed initial data load with a Retry button) where helpful.
 - Confirm destructive actions and make destructive controls visually clear.
 - Use consistent spacing, typography, colors, and interaction patterns.
 - Do not use emoji as a replacement for interface icons.

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UserCog, X, Loader2, AlertCircle, ShieldAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { updateUserSchema } from '../schemas/userSchemas.js';
 import { getUserByIdApi, updateUserApi } from '../api/usersApi.js';
 import { DEPT_OPTIONS, ROLE_OPTIONS, STATUS_OPTIONS } from '../constants/userOptions.js';
@@ -108,7 +109,9 @@ export function UpdateUserModal({ isOpen, userId, currentUserId, onClose, onSucc
       onSuccess?.(updatedUser);
       onClose();
     } catch (err) {
-      setServerError(err.message || 'Không thể cập nhật thông tin nhân viên. Vui lòng thử lại.');
+      const errMessage = err.message || 'Không thể cập nhật thông tin nhân viên. Vui lòng thử lại.';
+      setServerError(errMessage);
+      toast.error(errMessage);
     }
   };
 

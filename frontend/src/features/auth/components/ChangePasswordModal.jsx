@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, X, KeyRound } from 'lucide-react';
+import { Lock, Eye, EyeOff, Loader2, AlertCircle, X, KeyRound } from 'lucide-react';
+import { toast } from 'sonner';
 import { changePasswordSchema } from '../schemas/changePasswordSchema.js';
 import { changePasswordApi } from '../api/authApi.js';
 
@@ -10,7 +11,6 @@ export function ChangePasswordModal({ isOpen, onClose }) {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [serverError, setServerError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
 
   const {
     register,
@@ -30,7 +30,6 @@ export function ChangePasswordModal({ isOpen, onClose }) {
     if (!isOpen) {
       reset();
       setServerError('');
-      setSuccessMessage('');
       setShowCurrent(false);
       setShowNew(false);
       setShowConfirm(false);
@@ -53,13 +52,14 @@ export function ChangePasswordModal({ isOpen, onClose }) {
 
   const onSubmit = async (data) => {
     setServerError('');
-    setSuccessMessage('');
     try {
       const result = await changePasswordApi(data);
-      setSuccessMessage(result?.message || 'Đổi mật khẩu thành công');
+      toast.success(result?.message || 'Đổi mật khẩu thành công!');
       reset();
     } catch (err) {
-      setServerError(err.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.');
+      const errMessage = err.message || 'Không thể đổi mật khẩu. Vui lòng thử lại.';
+      setServerError(errMessage);
+      toast.error(errMessage);
     }
   };
 
@@ -112,16 +112,6 @@ export function ChangePasswordModal({ isOpen, onClose }) {
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
               <span>{serverError}</span>
-            </div>
-          )}
-
-          {successMessage && (
-            <div
-              role="status"
-              className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-emerald-700 text-sm"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-500" />
-              <span>{successMessage}</span>
             </div>
           )}
 

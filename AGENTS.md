@@ -45,6 +45,7 @@ Do not assume a file, module, API, schema, or dependency exists. Verify it.
 - Do not duplicate business rules across routes, controllers, and services.
 - Do not silently swallow errors or use empty catch blocks.
 - Avoid `any`-style escape hatches where stronger types or validation are practical. If JavaScript is used, validate external data at boundaries.
+- Frontend action notifications MUST use `sonner` (mount a single global `<Toaster position="top-right" closeButton ... />` in `frontend/src/app/App.jsx` with the mandatory vivid solid color standard and white text — Success `#16A34A`, Error `#DC2626`, Warning `#D97706`, Info `#2563EB`, do NOT rely on pale default `richColors` — and call `toast.success`, `toast.error`, `toast.warning`, `toast.info`); do not build ad-hoc transient page-level alert banners, while keeping inline field-level form validation and persistent blocking/retry states where helpful.
 
 ## 5. API and data contracts
 - Keep API responses consistent. Follow `docs/API_CONVENTIONS.md`.
