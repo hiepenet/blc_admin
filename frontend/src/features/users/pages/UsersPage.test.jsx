@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React from 'react';
+import { toast } from 'sonner';
 import UsersPage from './UsersPage.jsx';
 import { useAuth } from '../../../app/AuthContext.jsx';
 import {
@@ -11,6 +12,15 @@ import {
   updateUserApi,
   updateUserStatusApi,
 } from '../api/usersApi.js';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 
 vi.mock('../../../app/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
@@ -189,9 +199,10 @@ describe('UsersPage', () => {
       });
     });
 
-    // Refreshes list after creating
+    // Refreshes list after creating and triggers Sonner toast
     await waitFor(() => {
       expect(getUsersApi).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Minh Pham.*BLC-009/i));
     });
   });
 
@@ -230,6 +241,7 @@ describe('UsersPage', () => {
 
     await waitFor(() => {
       expect(getUsersApi).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Duc Tran Updated.*BLC-002/i));
     });
   });
 
@@ -259,6 +271,24 @@ describe('UsersPage', () => {
 
     await waitFor(() => {
       expect(getUsersApi).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã khóa tài khoản Duc Tran/i));
+    });
+  });
+
+  it('calls toast.error when toggling user status fails', async () => {
+    updateUserStatusApi.mockRejectedValueOnce(new Error('Lỗi cập nhật trạng thái'));
+
+    render(<UsersPage />);
+    await screen.findByText('Duc Tran');
+
+    const ducRow = screen.getByText('Duc Tran').closest('tr');
+    fireEvent.click(within(ducRow).getByRole('button', { name: /Khóa tài khoản/i }));
+
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận khóa/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Lỗi cập nhật trạng thái');
     });
   });
 

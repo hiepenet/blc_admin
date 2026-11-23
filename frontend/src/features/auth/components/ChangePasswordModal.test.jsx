@@ -1,8 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
+import { toast } from 'sonner';
 import { ChangePasswordModal } from './ChangePasswordModal.jsx';
 import * as authApi from '../api/authApi.js';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 
 vi.mock('../api/authApi.js', () => ({
   changePasswordApi: vi.fn(),
@@ -57,7 +67,7 @@ describe('ChangePasswordModal Component', () => {
     expect(authApi.changePasswordApi).not.toHaveBeenCalled();
   });
 
-  it('calls changePasswordApi, displays success message, and resets form on success', async () => {
+  it('calls changePasswordApi, triggers toast.success, and resets form on success', async () => {
     authApi.changePasswordApi.mockResolvedValue({ message: 'Đổi mật khẩu thành công' });
 
     render(<ChangePasswordModal isOpen={true} onClose={vi.fn()} />);
@@ -78,7 +88,7 @@ describe('ChangePasswordModal Component', () => {
         newPassword: 'newpass123',
         confirmPassword: 'newpass123',
       });
-      expect(screen.getByText(/Đổi mật khẩu thành công/i)).toBeInTheDocument();
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đổi mật khẩu thành công/i));
     });
 
     expect(currentInput.value).toBe('');
@@ -86,7 +96,7 @@ describe('ChangePasswordModal Component', () => {
     expect(confirmInput.value).toBe('');
   });
 
-  it('displays server error banner when changePasswordApi rejects', async () => {
+  it('triggers toast.error and shows error message when changePasswordApi rejects', async () => {
     authApi.changePasswordApi.mockRejectedValue(new Error('Mật khẩu hiện tại không chính xác'));
 
     render(<ChangePasswordModal isOpen={true} onClose={vi.fn()} />);
@@ -105,6 +115,7 @@ describe('ChangePasswordModal Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Mật khẩu hiện tại không chính xác/i)).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith('Mật khẩu hiện tại không chính xác');
     });
   });
 

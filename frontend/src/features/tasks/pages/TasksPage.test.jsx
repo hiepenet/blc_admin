@@ -1,0 +1,741 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import React from 'react';
+import { toast } from 'sonner';
+import TasksPage from './TasksPage.jsx';
+import { useAuth } from '../../../app/AuthContext.jsx';
+import {
+  getTodayVNYmd,
+  addDaysToYmd,
+  formatYmdToDMY,
+} from '../constants/taskOptions.js';
+import {
+  getTasksApi,
+  getTaskTypesApi,
+  getTaskEmployeesApi,
+  getTaskByIdApi,
+  createTaskApi,
+  updateTaskApi,
+  deleteTaskApi,
+} from '../api/tasksApi.js';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+  },
+}));
+
+vi.mock('../../../app/AuthContext.jsx', () => ({
+  useAuth: vi.fn(),
+}));
+
+vi.mock('../api/tasksApi.js', () => ({
+  getTasksApi: vi.fn(),
+  getTaskTypesApi: vi.fn(),
+  getTaskEmployeesApi: vi.fn(),
+  getTaskByIdApi: vi.fn(),
+  createTaskApi: vi.fn(),
+  updateTaskApi: vi.fn(),
+  deleteTaskApi: vi.fn(),
+}));
+
+const MOCK_TASK_TYPES = [
+  { typeId: '1', typeName: 'Hoá đơn', typeDescription: 'Xuất hoá đơn VAT', typePriority: 'P1' },
+  { typeId: '2', typeName: 'Triển khai hệ thống', typeDescription: 'Deploy prod', typePriority: 'P0' },
+  { typeId: '3', typeName: 'Hỗ trợ khách hàng', typeDescription: 'CSKH', typePriority: 'P1' },
+];
+
+const MOCK_EMPLOYEES = [
+  { id: 'BLC-001', name: 'Thinh Nguyen', firstName: 'Thinh', dept: 'BoD', role: 'BoD' },
+  { id: 'BLC-002', name: 'Hiệp Nguyễn', firstName: 'Hiệp', dept: 'IT', role: 'Dev' },
+  { id: 'BLC-003', name: 'Duy Anh', firstName: 'Duy', dept: 'Sale', role: 'Sale' },
+  { id: 'BLC-004', name: 'Trường Đào', firstName: 'Trường', dept: 'IT', role: 'Manager' },
+];
+
+const MOCK_TASKS = [
+  {
+    id: 'TSK202605020907D9K',
+    title: 'Tích hợp cổng thanh toán QR',
+    description: 'Hoàn thiện webhook thanh toán',
+    type: '2',
+    taskType: { typeId: '2', typeName: 'Triển khai hệ thống', typePriority: 'P0' },
+    priority: 'Urgent',
+    status: 'In_Progress',
+    assignee: 'BLC-002',
+    assigneeUser: { id: 'BLC-002', name: 'Hiệp Nguyễn', firstName: 'Hiệp' },
+    createdBy: 'BLC-001',
+    creatorUser: { id: 'BLC-001', name: 'Thinh Nguyen', firstName: 'Thinh' },
+    collaborators: ['BLC-003', 'BLC-004'],
+    collaboratorUsers: [
+      { id: 'BLC-003', name: 'Duy Anh', firstName: 'Duy' },
+      { id: 'BLC-004', name: 'Trường Đào', firstName: 'Trường' },
+    ],
+    supervisor: 'BLC-001',
+    supervisorUser: { id: 'BLC-001', name: 'Thinh Nguyen', firstName: 'Thinh' },
+    createdAt: '2026-05-02T02:07:00.000Z',
+    updatedAt: '2026-05-02T03:00:00.000Z',
+    accepted: true,
+    startDate: '2026-05-02T00:00:00.000Z',
+    deadline: '2026-05-05T00:00:00.000Z',
+    duration: 16,
+    progress: 60,
+  },
+  {
+    id: 'TSK202605031120ABC',
+    title: 'Kiểm tra xuất hoá đơn tháng 5',
+    description: 'Đối soát số liệu',
+    type: '1',
+    taskType: { typeId: '1', typeName: 'Hoá đơn', typePriority: 'P1' },
+    priority: 'Medium',
+    status: 'To_Do',
+    assignee: 'BLC-003',
+    assigneeUser: { id: 'BLC-003', name: 'Duy Anh', firstName: 'Duy' },
+    createdBy: 'BLC-002',
+    creatorUser: { id: 'BLC-002', name: 'Hiệp Nguyễn', firstName: 'Hiệp' },
+    collaborators: [],
+    collaboratorUsers: [],
+    supervisor: null,
+    supervisorUser: null,
+    createdAt: '2026-05-03T04:20:00.000Z',
+    updatedAt: '2026-05-03T04:20:00.000Z',
+    accepted: false,
+    startDate: '2026-05-03T00:00:00.000Z',
+    deadline: '2026-05-10T00:00:00.000Z',
+    duration: 4,
+    progress: 0,
+  },
+];
+
+const MOCK_COUNTS = {
+  all: 12,
+  urgentDue: 4,
+  inProgress: 5,
+  pending: 3,
+  completed: 4,
+};
+
+describe('TasksPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({
+      user: MOCK_EMPLOYEES[0], // BoD
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    getTasksApi.mockResolvedValue({
+      items: MOCK_TASKS,
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        counts: MOCK_COUNTS,
+      },
+    });
+    getTaskTypesApi.mockResolvedValue(MOCK_TASK_TYPES);
+    getTaskEmployeesApi.mockResolvedValue(MOCK_EMPLOYEES);
+    getTaskByIdApi.mockResolvedValue(MOCK_TASKS[0]);
+    createTaskApi.mockResolvedValue({
+      task: {
+        ...MOCK_TASKS[1],
+        id: 'TSK202605051000XYZ',
+        title: 'Tạo hoá đơn khách hàng A',
+      },
+      counts: {
+        all: 13,
+        urgentDue: 5,
+        inProgress: 6,
+        pending: 3,
+        completed: 4,
+      },
+    });
+    updateTaskApi.mockResolvedValue({
+      task: {
+        ...MOCK_TASKS[0],
+        title: 'Tích hợp cổng thanh toán QR v2',
+        progress: 100,
+        status: 'Completed',
+      },
+      counts: {
+        all: 12,
+        urgentDue: 3,
+        inProgress: 4,
+        pending: 3,
+        completed: 5,
+      },
+    });
+    deleteTaskApi.mockResolvedValue({
+      message: 'Xóa công việc thành công',
+      id: MOCK_TASKS[1].id,
+      counts: {
+        all: 11,
+        urgentDue: 4,
+        inProgress: 5,
+        pending: 2,
+        completed: 4,
+      },
+    });
+  });
+
+  it('renders header, 5 tabs with live counts, tasks list, and switches tabs calling getTasksApi', async () => {
+    render(<TasksPage />);
+
+    expect(screen.getByRole('heading', { name: /Danh sách công việc/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tạo công việc/i })).toBeInTheDocument();
+
+    expect(await screen.findByText('TSK202605020907D9K')).toBeInTheDocument();
+    expect(screen.getByText('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    expect(screen.getByText('Duy Anh, Trường Đào')).toBeInTheDocument();
+
+    const tablist = screen.getByRole('tablist');
+    expect(within(tablist).getByRole('tab', { name: /Toàn bộ.*12/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn.*4/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Đang làm.*5/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Chờ xử lý.*3/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Hoàn thành.*4/i })).toBeInTheDocument();
+
+    fireEvent.click(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn/i }));
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tab: 'urgentDue',
+          page: 1,
+        })
+      );
+    });
+
+    fireEvent.click(within(tablist).getByRole('tab', { name: /Đang làm/i }));
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tab: 'inProgress',
+          page: 1,
+        })
+      );
+    });
+  });
+
+  it('opens Create Task modal, supports searchable dropdowns, 4 priorities, 2-way progress/status sync, and submits createTaskApi', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo công việc/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: /Tạo công việc mới/i })).toBeInTheDocument();
+
+    // Verify 4 priority options
+    const prioritySelect = within(dialog).getByLabelText(/Độ ưu tiên/i);
+    expect(within(prioritySelect).getByRole('option', { name: /Thấp/i })).toBeInTheDocument();
+    expect(within(prioritySelect).getByRole('option', { name: /Trung bình/i })).toBeInTheDocument();
+    expect(within(prioritySelect).getByRole('option', { name: /Cao/i })).toBeInTheDocument();
+    expect(within(prioritySelect).getByRole('option', { name: /Khẩn cấp/i })).toBeInTheDocument();
+
+    // Test 2-way sync: progress <-> status
+    const statusSelect = within(dialog).getByLabelText(/Trạng thái hiện tại/i);
+    const progressSlider = within(dialog).getByLabelText(/Tiến độ/i);
+
+    // Drag slider to 40 -> status auto-switches to In_Progress
+    fireEvent.change(progressSlider, { target: { value: '40' } });
+    expect(statusSelect).toHaveValue('In_Progress');
+
+    // Drag slider to 100 -> status auto-switches to Completed
+    fireEvent.change(progressSlider, { target: { value: '100' } });
+    expect(statusSelect).toHaveValue('Completed');
+
+    // Drag slider to 0 from Completed -> status auto-switches to To_Do
+    fireEvent.change(progressSlider, { target: { value: '0' } });
+    expect(statusSelect).toHaveValue('To_Do');
+
+    // Switch status to Draft -> progress stays 0, slider 0 keeps Draft
+    fireEvent.change(statusSelect, { target: { value: 'Draft' } });
+    expect(progressSlider).toHaveValue('0');
+    fireEvent.change(progressSlider, { target: { value: '0' } });
+    expect(statusSelect).toHaveValue('Draft');
+
+    // Switch status to In_Progress when progress is 0 -> auto-sets progress to 10
+    fireEvent.change(statusSelect, { target: { value: 'In_Progress' } });
+    expect(progressSlider).toHaveValue('10');
+
+    // Switch status to Completed -> auto-sets progress to 100
+    fireEvent.change(statusSelect, { target: { value: 'Completed' } });
+    expect(progressSlider).toHaveValue('100');
+
+    // Switch status back to In_Progress from 100 -> auto-sets progress to 10
+    fireEvent.change(statusSelect, { target: { value: 'In_Progress' } });
+    expect(progressSlider).toHaveValue('10');
+
+    // Fill title
+    fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
+      target: { value: 'Tạo hoá đơn khách hàng A' },
+    });
+
+    // Select Loại công việc via searchable filter ("hoa don" -> "Hoá đơn")
+    fireEvent.click(within(dialog).getByRole('button', { name: /Loại công việc/i }));
+    fireEvent.change(within(dialog).getByPlaceholderText(/Tìm.*loại công việc/i), {
+      target: { value: 'hoa don' },
+    });
+    fireEvent.click(within(dialog).getByRole('option', { name: /Hoá đơn/i }));
+
+    // Select Priority High
+    fireEvent.change(prioritySelect, { target: { value: 'High' } });
+
+    // Select Người phối hợp via multi-searchable filter
+    fireEvent.click(within(dialog).getByRole('button', { name: /Người phối hợp/i }));
+    fireEvent.change(within(dialog).getByPlaceholderText(/Tìm.*người phối hợp/i), {
+      target: { value: 'hiep' },
+    });
+    fireEvent.click(within(dialog).getByRole('option', { name: /Hiệp Nguyễn/i }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    // Submit form
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    await waitFor(() => {
+      expect(createTaskApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Tạo hoá đơn khách hàng A',
+          type: '1',
+          priority: 'High',
+          status: 'In_Progress',
+          progress: 10,
+          collaborators: ['BLC-002'],
+        }),
+        { mine: false }
+      );
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Tạo công việc/i));
+    });
+
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('clicks a task row to open Update Task modal with creator metadata and submits updateTaskApi', async () => {
+    render(<TasksPage />);
+    const titleCell = await screen.findByText('Tích hợp cổng thanh toán QR');
+
+    fireEvent.click(titleCell.closest('tr'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: /Cập nhật công việc/i })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(getTaskByIdApi).toHaveBeenCalledWith('TSK202605020907D9K');
+      expect(within(dialog).getByDisplayValue('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    });
+
+    // Creator metadata shown in header
+    const creatorLabel = within(dialog).getByText(/Người tạo:/i);
+    expect(creatorLabel).toBeInTheDocument();
+    expect(within(creatorLabel.parentElement).getByText('Thinh Nguyen')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Ngày tạo:/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/02\/05\/2026/)).toBeInTheDocument();
+
+    // Update title & set progress to 100 (syncs to Completed -> triggers confirmation dialog)
+    fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
+      target: { value: 'Tích hợp cổng thanh toán QR v2' },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Tiến độ/i), {
+      target: { value: '100' },
+    });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    // Confirm 100% completion dialog must appear before calling updateTaskApi
+    const confirmHeading = await screen.findByRole('heading', {
+      name: /Xác nhận hoàn thành công việc \(100%\)/i,
+    });
+    const confirmDialog = confirmHeading.closest('[role="dialog"]');
+    expect(updateTaskApi).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận hoàn thành/i }));
+
+    await waitFor(() => {
+      expect(updateTaskApi).toHaveBeenCalledWith(
+        'TSK202605020907D9K',
+        expect.objectContaining({
+          title: 'Tích hợp cổng thanh toán QR v2',
+          status: 'Completed',
+          progress: 100,
+        }),
+        { mine: false }
+      );
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Cập nhật công việc/i));
+    });
+  });
+
+  it('enforces delete button visibility (BoD sees all; Dev sees ONLY own createdBy rows) and stops propagation on delete click', async () => {
+    // 1. BoD sees delete button on BOTH rows
+    const { unmount } = render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const bodRow1 = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
+    const bodRow2 = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    expect(within(bodRow1).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
+    expect(within(bodRow2).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
+    unmount();
+
+    // 2. Dev (BLC-002) sees delete button ONLY on task created by BLC-002, NOT on BLC-001's task
+    useAuth.mockReturnValue({
+      user: MOCK_EMPLOYEES[1], // Dev BLC-002
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const devRowOther = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
+    const devRowOwn = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+
+    expect(within(devRowOther).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+    const ownDeleteBtn = within(devRowOwn).getByRole('button', { name: /Xóa công việc/i });
+    expect(ownDeleteBtn).toBeInTheDocument();
+
+    // Clicking delete stops propagation -> does NOT call getTaskByIdApi, opens confirm modal instead
+    fireEvent.click(ownDeleteBtn);
+
+    expect(getTaskByIdApi).not.toHaveBeenCalled();
+
+    const confirmDialog = await screen.findByRole('dialog');
+    expect(within(confirmDialog).getByRole('heading', { name: /Xác nhận xóa công việc/i })).toBeInTheDocument();
+    expect(within(confirmDialog).getByText(/Kiểm tra xuất hoá đơn tháng 5/i)).toBeInTheDocument();
+
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận xóa/i }));
+
+    await waitFor(() => {
+      expect(deleteTaskApi).toHaveBeenCalledWith('TSK202605031120ABC', { mine: false });
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã xóa công việc/i));
+    });
+  });
+
+  it('toggles "Công việc của tôi" checkbox calling getTasksApi with mine: true and mine: false', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const myTasksCheckbox = screen.getByRole('checkbox', { name: /Công việc của tôi/i });
+    expect(myTasksCheckbox).not.toBeChecked();
+
+    fireEvent.click(myTasksCheckbox);
+    expect(myTasksCheckbox).toBeChecked();
+
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mine: true,
+          page: 1,
+        })
+      );
+    });
+
+    fireEvent.click(myTasksCheckbox);
+    expect(myTasksCheckbox).not.toBeChecked();
+
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          mine: false,
+          page: 1,
+        })
+      );
+    });
+  });
+
+  it('displays dd/mm/yyyy dates, auto-updates Deadline when duration changes, and blocks Deadline earlier than minDeadline', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const todayVN = getTodayVNYmd();
+    const plus1Ymd = addDaysToYmd(todayVN, 1);
+    const plus3Ymd = addDaysToYmd(todayVN, 3);
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo công việc/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    const startDateInput = within(dialog).getByLabelText(/Ngày bắt đầu thực hiện/i);
+    const durationInput = within(dialog).getByLabelText(/Thời gian dự kiến/i);
+    const deadlineInput = within(dialog).getByLabelText(/Hạn hoàn thành/i);
+
+    expect(startDateInput).toHaveValue(formatYmdToDMY(todayVN));
+    expect(deadlineInput).toHaveValue(formatYmdToDMY(plus1Ymd));
+
+    // Change duration from 8 to 24 -> Deadline auto-updates to today + 3 days
+    fireEvent.change(durationInput, { target: { value: '24' } });
+    expect(deadlineInput).toHaveValue(formatYmdToDMY(plus3Ymd));
+    expect(within(dialog).getByTestId('task-deadline-picker')).toHaveAttribute('min', plus3Ymd);
+
+    // Fill required fields
+    fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
+      target: { value: 'Công việc kiểm tra deadline' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Loại công việc/i }));
+    fireEvent.click(within(dialog).getByRole('option', { name: /Hoá đơn/i }));
+
+    // Type a Deadline earlier than today + 3 days (e.g. today + 1 day)
+    fireEvent.change(deadlineInput, { target: { value: formatYmdToDMY(plus1Ymd) } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    await waitFor(() => {
+      expect(
+        within(dialog).getByText(
+          new RegExp(`Hạn hoàn thành không được nhỏ hơn ${formatYmdToDMY(plus3Ymd)}`, 'i')
+        )
+      ).toBeInTheDocument();
+    });
+    expect(createTaskApi).not.toHaveBeenCalled();
+  });
+
+  it('immediately syncs all 5 tab counts upon updateTaskApi response before refresh completes and shows toast.success', async () => {
+    render(<TasksPage />);
+    const titleCell = await screen.findByText('Tích hợp cổng thanh toán QR');
+
+    // Keep the subsequent refresh request pending so we prove instant mutation sync
+    getTasksApi.mockImplementationOnce(() => new Promise(() => {}));
+
+    fireEvent.click(titleCell.closest('tr'));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    });
+
+    fireEvent.change(within(dialog).getByLabelText(/Tiến độ/i), { target: { value: '100' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    const confirmHeading = await screen.findByRole('heading', {
+      name: /Xác nhận hoàn thành công việc \(100%\)/i,
+    });
+    fireEvent.click(
+      within(confirmHeading.closest('[role="dialog"]')).getByRole('button', {
+        name: /Xác nhận hoàn thành/i,
+      })
+    );
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Cập nhật công việc/i));
+    });
+
+    const tablist = screen.getByRole('tablist');
+    expect(within(tablist).getByRole('tab', { name: /Toàn bộ.*12/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn.*3/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Đang làm.*4/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Chờ xử lý.*3/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Hoàn thành.*5/i })).toBeInTheDocument();
+  });
+
+  it('immediately syncs all 5 tab counts upon deleteTaskApi response with mine option and shows toast.success', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    // Enable Công việc của tôi
+    fireEvent.click(screen.getByRole('checkbox', { name: /Công việc của tôi/i }));
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledWith(expect.objectContaining({ mine: true }));
+    });
+
+    // Keep refresh after delete pending to prove instant count sync
+    getTasksApi.mockImplementationOnce(() => new Promise(() => {}));
+
+    const targetRow = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    fireEvent.click(within(targetRow).getByRole('button', { name: /Xóa công việc/i }));
+
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận xóa/i }));
+
+    await waitFor(() => {
+      expect(deleteTaskApi).toHaveBeenCalledWith('TSK202605031120ABC', { mine: true });
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã xóa công việc/i));
+    });
+
+    const tablist = screen.getByRole('tablist');
+    expect(within(tablist).getByRole('tab', { name: /Toàn bộ.*11/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn.*4/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Đang làm.*5/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Chờ xử lý.*2/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Hoàn thành.*4/i })).toBeInTheDocument();
+  });
+
+  it('blocks submission with validation error when user types an invalid dd/mm/yyyy date and submits immediately without blurring', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo công việc/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
+      target: { value: 'Công việc ngày không hợp lệ' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Loại công việc/i }));
+    fireEvent.click(within(dialog).getByRole('option', { name: /Hoá đơn/i }));
+
+    const deadlineInput = within(dialog).getByLabelText(/Hạn hoàn thành/i);
+    fireEvent.change(deadlineInput, { target: { value: '31/02/2026' } });
+
+    // Submit immediately without blurring first
+    fireEvent.submit(deadlineInput.closest('form'));
+
+    await waitFor(() => {
+      expect(within(dialog).getByText(/Ngày không hợp lệ \(định dạng dd\/mm\/yyyy\)/i)).toBeInTheDocument();
+    });
+    expect(createTaskApi).not.toHaveBeenCalled();
+  });
+
+  it('recalculates Deadline downward when decreasing duration in BOTH Create mode (24 -> 8 -> 0) and Edit mode (24 -> 8)', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const todayVN = getTodayVNYmd();
+    const plus1Ymd = addDaysToYmd(todayVN, 1);
+    const plus3Ymd = addDaysToYmd(todayVN, 3);
+
+    // 1. Create mode: 8 -> 24 -> 8 -> 0
+    fireEvent.click(screen.getByRole('button', { name: /Tạo công việc/i }));
+    const createDialog = await screen.findByRole('dialog');
+
+    const createDuration = within(createDialog).getByLabelText(/Thời gian dự kiến/i);
+    const createDeadline = within(createDialog).getByLabelText(/Hạn hoàn thành/i);
+
+    fireEvent.change(createDuration, { target: { value: '24' } });
+    expect(createDeadline).toHaveValue(formatYmdToDMY(plus3Ymd));
+
+    fireEvent.change(createDuration, { target: { value: '8' } });
+    expect(createDeadline).toHaveValue(formatYmdToDMY(plus1Ymd));
+
+    fireEvent.change(createDuration, { target: { value: '0' } });
+    expect(createDeadline).toHaveValue(formatYmdToDMY(todayVN));
+
+    fireEvent.click(within(createDialog).getByRole('button', { name: /^Hủy$/i }));
+
+    // 2. Edit mode: task has startDate 2026-05-02, duration 16, deadline 2026-05-05
+    const titleCell = screen.getByText('Tích hợp cổng thanh toán QR');
+    fireEvent.click(titleCell.closest('tr'));
+
+    const editDialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(editDialog).getByDisplayValue('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    });
+
+    const editDuration = within(editDialog).getByLabelText(/Thời gian dự kiến/i);
+    const editDeadline = within(editDialog).getByLabelText(/Hạn hoàn thành/i);
+
+    // Increase to 24h -> 2026-05-02 + 3 days = 05/05/2026
+    fireEvent.change(editDuration, { target: { value: '24' } });
+    expect(editDeadline).toHaveValue('05/05/2026');
+
+    // Decrease from 24h -> 8h -> 2026-05-02 + 1 day = 03/05/2026
+    fireEvent.change(editDuration, { target: { value: '8' } });
+    expect(editDeadline).toHaveValue('03/05/2026');
+  });
+
+  it('shows Edit icon button for active employees and opens Update Task modal on click', async () => {
+    useAuth.mockReturnValue({
+      user: MOCK_EMPLOYEES[1], // Dev BLC-002 (NOT creator of task 0)
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const rowOther = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
+    const editBtn = within(rowOther).getByRole('button', {
+      name: /Chỉnh sửa công việc Tích hợp cổng thanh toán QR/i,
+    });
+    expect(editBtn).toBeInTheDocument();
+    // Delete RBAC remains unchanged: Dev cannot delete BoD's task
+    expect(within(rowOther).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+
+    fireEvent.click(editBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: /Cập nhật công việc/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getTaskByIdApi).toHaveBeenCalledWith('TSK202605020907D9K');
+    });
+  });
+
+  it('renders full-width table-fixed TasksTable without horizontal overflow wrapper', async () => {
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    const table = screen.getByRole('table');
+    expect(table).toHaveClass('w-full', 'table-fixed');
+    expect(table.parentElement).toHaveClass('w-full', 'max-w-full', 'overflow-hidden');
+    expect(table.parentElement).not.toHaveClass('overflow-x-auto');
+  });
+
+  it('cancelling 100% completion confirmation does not call updateTaskApi and keeps modal open', async () => {
+    render(<TasksPage />);
+    const titleCell = await screen.findByText('Tích hợp cổng thanh toán QR');
+
+    fireEvent.click(titleCell.closest('tr'));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    });
+
+    fireEvent.change(within(dialog).getByLabelText(/Tiến độ/i), { target: { value: '100' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    const confirmHeading = await screen.findByRole('heading', {
+      name: /Xác nhận hoàn thành công việc \(100%\)/i,
+    });
+    const confirmDialog = confirmHeading.closest('[role="dialog"]');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Quay lại/i }));
+
+    expect(
+      screen.queryByRole('heading', { name: /Xác nhận hoàn thành công việc \(100%\)/i })
+    ).not.toBeInTheDocument();
+    expect(updateTaskApi).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole('heading', { name: /Cập nhật công việc/i })).toBeInTheDocument();
+  });
+
+  it('locks Completed (100%) tasks in table (hides Edit & Delete, shows View) and renders read-only detail modal without Save button', async () => {
+    const completedTask = {
+      ...MOCK_TASKS[0],
+      id: 'TSK_COMPLETED_1',
+      title: 'Báo cáo tài chính đã khóa',
+      status: 'Completed',
+      progress: 100,
+    };
+    getTasksApi.mockResolvedValue({
+      items: [completedTask],
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        counts: { all: 1, urgentDue: 0, inProgress: 0, pending: 0, completed: 1 },
+      },
+    });
+    getTaskByIdApi.mockResolvedValue(completedTask);
+
+    render(<TasksPage />);
+    const row = (await screen.findByText('Báo cáo tài chính đã khóa')).closest('tr');
+
+    // Even for BoD creator, Edit and Delete buttons must NOT be rendered on Completed tasks
+    expect(within(row).queryByRole('button', { name: /Chỉnh sửa công việc/i })).not.toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+
+    const viewBtn = within(row).getByRole('button', {
+      name: /Xem chi tiết công việc Báo cáo tài chính đã khóa/i,
+    });
+    fireEvent.click(viewBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('heading', { name: /Chi tiết công việc/i })).toBeInTheDocument();
+    });
+    expect(within(dialog).getByText(/Đã hoàn thành · Đã khóa/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Tiêu đề công việc/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Tiến độ/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Trạng thái hiện tại/i)).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: /Lưu công việc/i })).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: /^Đóng$/i }).length).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -154,8 +154,9 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 
 ### 5.3 Error State
 - Provide human-readable, non-technical error messages.
-- Always provide a way to recover (e.g., "Retry" button that re-executes query).
-- Preserve user input during form errors; never wipe input fields upon a failed submission.
+- Keep persistent blocking/retry states inline when initial data loading fails (always provide a way to recover, e.g., a "Retry" button that re-executes the query).
+- For transient action/mutation/API errors (create, update, delete failures), display a `sonner` `toast.error(...)` instead of an ad-hoc dismissible page-level alert banner.
+- Preserve user input during form errors; keep inline field-level validation errors inside forms and never wipe input fields upon a failed submission.
 
 ```jsx
 export function ErrorState({ message = "Unable to load data.", onRetry }) {
@@ -179,9 +180,48 @@ export function ErrorState({ message = "Unable to load data.", onRetry }) {
 ```
 
 ### 5.4 Success State
-- For asynchronous mutations (save, delete, submit), provide immediate and subtle confirmation.
-- Use toast notifications or localized success banners (`CheckCircle` icon + message).
-- Reconcile local cache with server data via TanStack Query invalidation.
+- For asynchronous mutations (save, create, update, delete, submit), provide immediate and subtle confirmation using `sonner` (`toast.success(...)`).
+- Reconcile local state/cache immediately with updated server data (e.g., `meta.counts` or TanStack Query invalidation).
+
+### 5.5 Toast Notifications (Sonner)
+- **Mandatory library**: All action feedback notifications (create/update/delete success, API/network errors, warnings, info) MUST use `sonner` (`toast.success`, `toast.error`, `toast.warning`, `toast.info`).
+- **Single global host**: Mount exactly one global `<Toaster position="top-right" closeButton toastOptions={...} />` at `frontend/src/app/App.jsx`. Never mount duplicate `<Toaster />` instances inside individual pages or modals.
+- **Mandatory vivid solid color palette (white text, high-contrast close button)**: Do NOT rely on pale default `richColors`. All toast variants MUST use saturated solid backgrounds with `#FFFFFF` text and a high-contrast close button:
+  - **Success**: `#16A34A` (`bg-green-600`, border `border-green-700`, text `#FFFFFF`)
+  - **Error**: `#DC2626` (`bg-red-600`, border `border-red-700`, text `#FFFFFF`)
+  - **Warning**: `#D97706` (`bg-amber-600`, border `border-amber-700`, text `#FFFFFF`)
+  - **Info**: `#2563EB` (`bg-blue-600`, border `border-blue-700`, text `#FFFFFF`)
+- **No ad-hoc transient banners**: Do NOT build ad-hoc dismissible page-level alert banners for transient success/error feedback.
+- **Keep inline errors where helpful**: Retain inline field-level validation errors inside forms and persistent blocking/retry error states (e.g., failed initial data load with a Retry button) where contextual recovery is required.
+
+```jsx
+// frontend/src/app/App.jsx
+import { Toaster } from 'sonner';
+
+// Inside root App component:
+<Toaster
+  position="top-right"
+  closeButton
+  toastOptions={{
+    classNames: {
+      toast: 'shadow-lg font-medium',
+      title: '!text-white font-semibold',
+      description: '!text-white/90',
+      success: '!bg-green-600 !text-white !border-green-700',
+      error: '!bg-red-600 !text-white !border-red-700',
+      warning: '!bg-amber-600 !text-white !border-amber-700',
+      info: '!bg-blue-600 !text-white !border-blue-700',
+      closeButton: '!bg-white/20 !text-white !border-white/30 hover:!bg-white/30',
+    },
+  }}
+/>
+
+// Inside feature components / handlers:
+import { toast } from 'sonner';
+
+toast.success('Đã tạo công việc thành công');
+toast.error(err?.message || 'Không thể lưu thay đổi');
+```
 
 ---
 

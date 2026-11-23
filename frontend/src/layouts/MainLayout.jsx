@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutDashboard, Users, ShieldCheck, Bell, Search } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Users, ShieldCheck, Bell, Search } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
 import { ChangePasswordModal } from '../features/auth/components/ChangePasswordModal.jsx';
@@ -20,7 +20,7 @@ export function MainLayout() {
     }`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row overflow-x-hidden">
       {/* Sidebar */}
       <aside className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col p-4 shadow-lg shrink-0">
         <div className="flex items-center gap-3 px-3 py-4 border-b border-slate-800">
@@ -35,6 +35,11 @@ export function MainLayout() {
           <NavLink to="/" end className={navLinkClass}>
             <LayoutDashboard className="w-5 h-5 shrink-0" />
             Dashboard
+          </NavLink>
+
+          <NavLink to="/tasks" className={navLinkClass}>
+            <ClipboardList className="w-5 h-5 shrink-0" />
+            Danh sách công việc
           </NavLink>
 
           {isBoD && (

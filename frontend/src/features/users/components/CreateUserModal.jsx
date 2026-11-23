@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UserPlus, X, Loader2, AlertCircle, Info } from 'lucide-react';
+import { toast } from 'sonner';
 import { createUserSchema } from '../schemas/userSchemas.js';
 import { createUserApi, getNextUserIdApi } from '../api/usersApi.js';
 import { DEPT_OPTIONS, ROLE_OPTIONS, STATUS_OPTIONS } from '../constants/userOptions.js';
@@ -96,7 +97,9 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }) {
       onSuccess?.(createdUser);
       onClose();
     } catch (err) {
-      setServerError(err.message || 'Không thể tạo tài khoản nhân viên. Vui lòng thử lại.');
+      const errMessage = err.message || 'Không thể tạo tài khoản nhân viên. Vui lòng thử lại.';
+      setServerError(errMessage);
+      toast.error(errMessage);
     }
   };
 

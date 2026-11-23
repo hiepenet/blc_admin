@@ -16,6 +16,7 @@ function renderDashboardInLayout() {
       <Routes>
         <Route element={<MainLayout />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/tasks" element={<div>Tasks Page</div>} />
           <Route path="/users" element={<div>Users Page</div>} />
         </Route>
       </Routes>
@@ -96,15 +97,19 @@ describe('DashboardPage & MainLayout', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('shows Quản lý Nhân viên sidebar link (/users) when user role is BoD', () => {
+  it('shows Danh sách công việc (/tasks) and Quản lý Nhân viên (/users) sidebar links when user role is BoD', () => {
     renderDashboardInLayout();
+
+    const tasksLink = screen.getByRole('link', { name: /Danh sách công việc/i });
+    expect(tasksLink).toBeInTheDocument();
+    expect(tasksLink).toHaveAttribute('href', '/tasks');
 
     const usersLink = screen.getByRole('link', { name: /Quản lý Nhân viên/i });
     expect(usersLink).toBeInTheDocument();
     expect(usersLink).toHaveAttribute('href', '/users');
   });
 
-  it('hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
+  it('shows Danh sách công việc (/tasks) and hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
     useAuth.mockReturnValue({
       user: {
         ...mockBodUser,
@@ -122,6 +127,9 @@ describe('DashboardPage & MainLayout', () => {
     renderDashboardInLayout();
 
     expect(screen.getByRole('link', { name: /Dashboard/i })).toBeInTheDocument();
+    const tasksLink = screen.getByRole('link', { name: /Danh sách công việc/i });
+    expect(tasksLink).toBeInTheDocument();
+    expect(tasksLink).toHaveAttribute('href', '/tasks');
     expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
   });
 });
