@@ -41,6 +41,7 @@ COPY --chown=node:node --from=builder /app/prisma ./prisma
 COPY --chown=node:node --from=builder /app/src ./src
 COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
 RUN sed -i 's/\r$//' ./docker-entrypoint.sh && chmod +x ./docker-entrypoint.sh
+RUN mkdir -p /app/uploads/issues && chown -R node:node /app/uploads
 
 # Run with least-privilege user
 USER node

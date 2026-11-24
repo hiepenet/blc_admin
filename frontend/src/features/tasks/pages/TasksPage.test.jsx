@@ -736,6 +736,52 @@ describe('TasksPage', () => {
     expect(within(dialog).getByLabelText(/Tiến độ/i)).toBeDisabled();
     expect(within(dialog).getByLabelText(/Trạng thái hiện tại/i)).toBeDisabled();
     expect(within(dialog).queryByRole('button', { name: /Lưu công việc/i })).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/\* Công việc đã hoàn thành và bị khóa — bạn chỉ có quyền xem\./i)
+    ).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: /^Đóng$/i }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('enforces read-only mode for unrelated non-BoD user (Eye instead of Pencil, no Delete, disabled modal with bottom-left notice and no Save button)', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        id: 'BLC-009',
+        name: 'Nhân Viên Ngoài',
+        firstName: 'Ngoài',
+        dept: 'QA',
+        role: 'Dev',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<TasksPage />);
+    const row = (await screen.findByText('Tích hợp cổng thanh toán QR')).closest('tr');
+
+    // Unrelated user must NOT see Edit or Delete buttons, must see View (Eye) button
+    expect(within(row).queryByRole('button', { name: /Chỉnh sửa công việc/i })).not.toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+
+    const viewBtn = within(row).getByRole('button', {
+      name: /Xem chi tiết công việc Tích hợp cổng thanh toán QR/i,
+    });
+    expect(viewBtn).toBeInTheDocument();
+
+    fireEvent.click(viewBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue('Tích hợp cổng thanh toán QR')).toBeInTheDocument();
+    });
+
+    expect(within(dialog).getByRole('heading', { name: /Chi tiết công việc/i })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Tiêu đề công việc/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Tiến độ/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Trạng thái hiện tại/i)).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: /Lưu công việc/i })).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/\* Bạn chỉ có quyền xem công việc này\./i)
+    ).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button', { name: /^Đóng$/i }).length).toBeGreaterThanOrEqual(2);
   });
 });

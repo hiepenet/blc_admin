@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutDashboard, ClipboardList, Users, ShieldCheck, Bell, Search } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Bug, Users, ShieldCheck, Bell, Search } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
 import { ChangePasswordModal } from '../features/auth/components/ChangePasswordModal.jsx';
@@ -38,8 +38,13 @@ export function MainLayout() {
           </NavLink>
 
           <NavLink to="/tasks" className={navLinkClass}>
-            <ClipboardList className="w-5 h-5 shrink-0" />
+            <ClipboardList className="w-5 h-5 shrink-0" aria-hidden="true" />
             Danh sách công việc
+          </NavLink>
+
+          <NavLink to="/issues" className={navLinkClass}>
+            <Bug className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Báo cáo lỗi &amp; Sự cố
           </NavLink>
 
           {isBoD && (
