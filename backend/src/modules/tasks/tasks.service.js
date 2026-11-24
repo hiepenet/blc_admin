@@ -1,88 +1,24 @@
 import crypto from 'node:crypto';
-import sanitizeHtml from 'sanitize-html';
 import prisma from '../../database/prisma.js';
 import { AppError } from '../../errors/AppError.js';
+import { sanitizeRichDescription } from '../../utils/htmlSanitizer.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const HTML_TAG_REGEX = /<\/?[a-z][a-z0-9:-]*(?:\s|\/|>|$)/i;
 
-const TASK_DESCRIPTION_SANITIZE_OPTIONS = {
-  allowedTags: [
-    'p',
-    'br',
-    'strong',
-    'b',
-    'em',
-    'i',
-    'u',
-    's',
-    'ul',
-    'ol',
-    'li',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'blockquote',
-    'code',
-    'pre',
-    'a',
-    'hr',
-    'table',
-    'thead',
-    'tbody',
-    'tr',
-    'th',
-    'td',
-  ],
-  allowedAttributes: {
-    a: ['href', 'target', 'rel'],
-  },
-  allowedSchemes: ['http', 'https', 'mailto'],
-  allowProtocolRelative: false,
-  disallowedTagsMode: 'discard',
-  transformTags: {
-    a: (tagName, attribs) => {
-      const href = typeof attribs.href === 'string' ? attribs.href.trim() : '';
-      const isSafeAbsoluteHref = /^(?:https?:\/\/|mailto:)/i.test(href);
-      if (!isSafeAbsoluteHref) {
-        return { tagName: 'a', attribs: {} };
-      }
-      return {
-        tagName: 'a',
-        attribs: {
-          href,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-        },
-      };
-    },
-  },
-};
+export const sanitizeTaskDescription = sanitizeRichDescription;
 
-export function sanitizeTaskDescription(raw) {
-  if (raw === null || raw === undefined || typeof raw !== 'string') {
-    return null;
-  }
-
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  if (!HTML_TAG_REGEX.test(trimmed)) {
-    return trimmed;
-  }
-
-  const sanitized = sanitizeHtml(trimmed, TASK_DESCRIPTION_SANITIZE_OPTIONS).trim();
-  const visibleText = sanitized
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;|&#160;|&#x0*a0;/gi, ' ')
-    .replace(/\u00a0/g, ' ')
-    .trim();
-
-  return visibleText ? sanitized : null;
+export function isTaskRelatedUser(task, actor) {
+  if (!task || !actor) return false;
+  if (actor.role === 'BoD') return true;
+  const actorId = typeof actor === 'string' ? actor : actor.id;
+  if (!actorId) return false;
+  return (
+    task.assignee === actorId ||
+    task.supervisor === actorId ||
+    task.createdBy === actorId ||
+    (Array.isArray(task.collaborators) && task.collaborators.includes(actorId))
+  );
 }
 
 export const USER_MINI_SELECT = {
@@ -482,7 +418,7 @@ export async function createTask(actorId, payload, { mine = false } = {}) {
   };
 }
 
-export async function updateTask(id, payload, actorId = null, { mine = false } = {}) {
+export async function updateTask(id, payload, actor, { mine = false } = {}) {
   const existing = await prisma.task.findUnique({
     where: { id },
     select: {
@@ -493,6 +429,10 @@ export async function updateTask(id, payload, actorId = null, { mine = false } =
       createdAt: true,
       duration: true,
       deadline: true,
+      assignee: true,
+      supervisor: true,
+      createdBy: true,
+      collaborators: true,
     },
   });
 
@@ -507,6 +447,16 @@ export async function updateTask(id, payload, actorId = null, { mine = false } =
       'TASK_LOCKED'
     );
   }
+
+  if (!isTaskRelatedUser(existing, actor)) {
+    throw new AppError(
+      'Chỉ người liên quan hoặc BoD mới có quyền cập nhật công việc này',
+      403,
+      'FORBIDDEN'
+    );
+  }
+
+  const actorId = typeof actor === 'string' ? actor : actor?.id || null;
 
   const existingStartYmd = toVNDateYmd(existing.startDate);
   const existingDeadlineYmd = toVNDateYmd(existing.deadline);

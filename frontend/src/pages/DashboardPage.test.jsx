@@ -17,6 +17,7 @@ function renderDashboardInLayout() {
         <Route element={<MainLayout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/tasks" element={<div>Tasks Page</div>} />
+          <Route path="/issues" element={<div>Issues Page</div>} />
           <Route path="/users" element={<div>Users Page</div>} />
         </Route>
       </Routes>
@@ -97,19 +98,23 @@ describe('DashboardPage & MainLayout', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('shows Danh sách công việc (/tasks) and Quản lý Nhân viên (/users) sidebar links when user role is BoD', () => {
+  it('shows Danh sách công việc (/tasks), Báo cáo lỗi & Sự cố (/issues), and Quản lý Nhân viên (/users) sidebar links when user role is BoD', () => {
     renderDashboardInLayout();
 
     const tasksLink = screen.getByRole('link', { name: /Danh sách công việc/i });
     expect(tasksLink).toBeInTheDocument();
     expect(tasksLink).toHaveAttribute('href', '/tasks');
 
+    const issuesLink = screen.getByRole('link', { name: /Báo cáo lỗi & Sự cố/i });
+    expect(issuesLink).toBeInTheDocument();
+    expect(issuesLink).toHaveAttribute('href', '/issues');
+
     const usersLink = screen.getByRole('link', { name: /Quản lý Nhân viên/i });
     expect(usersLink).toBeInTheDocument();
     expect(usersLink).toHaveAttribute('href', '/users');
   });
 
-  it('shows Danh sách công việc (/tasks) and hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
+  it('shows Danh sách công việc (/tasks) and Báo cáo lỗi & Sự cố (/issues) and hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
     useAuth.mockReturnValue({
       user: {
         ...mockBodUser,
@@ -130,6 +135,9 @@ describe('DashboardPage & MainLayout', () => {
     const tasksLink = screen.getByRole('link', { name: /Danh sách công việc/i });
     expect(tasksLink).toBeInTheDocument();
     expect(tasksLink).toHaveAttribute('href', '/tasks');
+    const issuesLink = screen.getByRole('link', { name: /Báo cáo lỗi & Sự cố/i });
+    expect(issuesLink).toBeInTheDocument();
+    expect(issuesLink).toHaveAttribute('href', '/issues');
     expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
   });
 });

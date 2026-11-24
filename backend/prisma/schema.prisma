@@ -47,6 +47,21 @@ enum TaskStatus {
   Completed   @map("Completed")
 }
 
+enum IssueSeverity {
+  Low      @map("Low")
+  Medium   @map("Medium")
+  High     @map("High")
+  Critical @map("Critical")
+}
+
+enum IssueStatus {
+  Open        @map("Open")
+  In_Progress @map("In Progress")
+  Review      @map("Review")
+  Fix         @map("Fix")
+  Closed      @map("Closed")
+}
+
 model User {
   id              String    @id @default(dbgenerated("('BLC-' || lpad(nextval('users_id_seq'::regclass)::text, 3, '0'))")) @map("ID") @db.VarChar(20)
   name            String    @map("Name") @db.VarChar(100)
@@ -61,9 +76,12 @@ model User {
   hashPassword    String    @map("HashPassword") @db.VarChar(255)
   github          String?   @map("github") @db.VarChar(255)
 
-  assignedTasks   Task[]    @relation("TaskAssignee")
-  createdTasks    Task[]    @relation("TaskCreator")
-  supervisedTasks Task[]    @relation("TaskSupervisor")
+  assignedTasks    Task[]    @relation("TaskAssignee")
+  createdTasks     Task[]    @relation("TaskCreator")
+  supervisedTasks  Task[]    @relation("TaskSupervisor")
+  reportedIssues   Issue[]   @relation("IssueReporter")
+  assignedIssues   Issue[]   @relation("IssueAssignee")
+  supervisedIssues Issue[]   @relation("IssueSupervisor")
 
   @@map("users")
 }
@@ -75,6 +93,7 @@ model TaskType {
   typePriority    TaskTypePriority @default(P0) @map("type_priority")
 
   tasks           Task[]
+  issues          Issue[]
 
   @@map("task_types")
 }
@@ -118,4 +137,35 @@ model Task {
   @@index([supervisor])
   @@index([deadline])
   @@map("tasks")
+}
+
+model Issue {
+  id            String        @id @map("ID") @db.VarChar(50)
+  title         String        @map("Title") @db.VarChar(255)
+  description   String?       @map("Description") @db.Text
+  system        String        @map("System") @db.VarChar(50)
+  severity      IssueSeverity @default(Medium) @map("Severity")
+  status        IssueStatus   @default(Open) @map("Status")
+  reporter      String?       @map("Reporter") @db.VarChar(20)
+  reportedAt    DateTime      @default(now()) @map("Reported_At") @db.Timestamptz(6)
+  assignee      String?       @map("Assignee") @db.VarChar(20)
+  collaborators Json?         @map("Collaborators")
+  supervisor    String?       @map("Supervisor") @db.VarChar(20)
+  slaHours      Float?        @default(24) @map("SLA_Hours")
+  updatedAt     DateTime      @updatedAt @map("Updated_At") @db.Timestamptz(6)
+  imageUrls     Json?         @map("Image_URLs")
+
+  systemType     TaskType     @relation(fields: [system], references: [typeId], onDelete: Restrict)
+  reporterUser   User?        @relation("IssueReporter", fields: [reporter], references: [id], onDelete: SetNull)
+  assigneeUser   User?        @relation("IssueAssignee", fields: [assignee], references: [id], onDelete: SetNull)
+  supervisorUser User?        @relation("IssueSupervisor", fields: [supervisor], references: [id], onDelete: SetNull)
+
+  @@index([system])
+  @@index([status])
+  @@index([severity])
+  @@index([assignee])
+  @@index([reporter])
+  @@index([supervisor])
+  @@index([reportedAt])
+  @@map("issues")
 }

@@ -19,6 +19,7 @@ import {
   getPriorityBadgeClass,
   formatDateDMY,
   isDeadlineUrgent,
+  isUserRelatedToTask,
 } from '../constants/taskOptions.js';
 
 const LIMIT_OPTIONS = [10, 20, 50];
@@ -223,6 +224,7 @@ export function TasksTable({
                     : '-';
                 const progress = Math.max(0, Math.min(100, Number(task.progress) || 0));
                 const isCompleted = task.status === 'Completed' || progress >= 100;
+                const canEdit = !isCompleted && isUserRelatedToTask(task, currentUser);
                 const canDelete =
                   !isCompleted &&
                   (currentUser?.role === 'BoD' ||
@@ -348,7 +350,7 @@ export function TasksTable({
                     {/* Thao tác */}
                     <td className="px-1.5 py-3 text-right align-top">
                       <div className="inline-flex items-center justify-end gap-0.5">
-                        {isCompleted ? (
+                        {isCompleted || !canEdit ? (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -356,8 +358,16 @@ export function TasksTable({
                               onSelectTask?.(task);
                             }}
                             aria-label={`Xem chi tiết công việc ${task.title}`}
-                            title="Xem chi tiết (Đã hoàn thành · Đã khóa)"
-                            className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                            title={
+                              isCompleted
+                                ? 'Xem chi tiết (Đã hoàn thành · Đã khóa)'
+                                : 'Xem chi tiết (Chỉ xem)'
+                            }
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 ${
+                              isCompleted
+                                ? 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 focus-visible:ring-emerald-500/40'
+                                : 'text-slate-500 hover:text-blue-600 hover:bg-blue-50 focus-visible:ring-blue-500/40'
+                            }`}
                           >
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>

@@ -7,6 +7,7 @@ import { ZodError } from 'zod';
 import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import tasksRoutes from './modules/tasks/tasks.routes.js';
+import issuesRoutes from './modules/issues/issues.routes.js';
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.get('/api/v1/health', (req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/tasks', tasksRoutes);
+app.use('/api/v1/issues', issuesRoutes);
 
 // 404 handler
 app.use((req, res) => {

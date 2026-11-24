@@ -17,6 +17,7 @@ import {
   formatYmdToDMY,
   toVNDateYmd,
   sanitizeTaskDescription,
+  isTaskRelatedUser,
 } from '../../src/modules/tasks/tasks.service.js';
 import {
   parseBooleanQuery,
@@ -922,7 +923,23 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
   });
 
   describe('PUT /api/v1/tasks/:id', () => {
-    it('allows any Active employee to update task, returns meta.counts, and never mutates id, createdBy, or createdAt', async () => {
+    it('isTaskRelatedUser allows BoD and assignee/collaborator/supervisor/creator, blocks unrelated users', () => {
+      const task = {
+        assignee: 'BLC-002',
+        supervisor: 'BLC-004',
+        createdBy: 'BLC-005',
+        collaborators: ['BLC-003'],
+      };
+
+      expect(isTaskRelatedUser(task, { id: 'BLC-001', role: 'BoD' })).toBe(true);
+      expect(isTaskRelatedUser(task, { id: 'BLC-002', role: 'Dev' })).toBe(true);
+      expect(isTaskRelatedUser(task, { id: 'BLC-003', role: 'Dev' })).toBe(true);
+      expect(isTaskRelatedUser(task, { id: 'BLC-004', role: 'Manager' })).toBe(true);
+      expect(isTaskRelatedUser(task, { id: 'BLC-005', role: 'Staff' })).toBe(true);
+      expect(isTaskRelatedUser(task, { id: 'BLC-099', role: 'Dev' })).toBe(false);
+    });
+
+    it('blocks non-related Dev from updating task with 403 FORBIDDEN', async () => {
       const token = createToken({ id: 'BLC-003', email: 'duyanh@vietqr.vn', role: 'Dev', dept: 'IT' });
       mockActiveUser({ id: 'BLC-003', role: 'Dev', status: 'Active' });
 
@@ -934,6 +951,94 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-23T02:00:00.000Z'),
         duration: null,
         deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-001',
+        collaborators: ['BLC-004'],
+      });
+
+      const res = await request(app)
+        .put('/api/v1/tasks/TSK202611230900ABC')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Người ngoài cố cập nhật',
+          type: 'DEV',
+          status: 'In_Progress',
+          progress: 60,
+        });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('allows Assignee, Collaborator, Supervisor, Creator Dev and unrelated BoD to update task (200)', async () => {
+      const actors = [
+        { id: 'BLC-002', role: 'Dev', label: 'Assignee' },
+        { id: 'BLC-003', role: 'Dev', label: 'Collaborator' },
+        { id: 'BLC-004', role: 'Manager', label: 'Supervisor' },
+        { id: 'BLC-005', role: 'Staff', label: 'Creator' },
+        { id: 'BLC-001', role: 'BoD', label: 'Unrelated BoD' },
+      ];
+
+      for (const actor of actors) {
+        vi.resetAllMocks();
+        const token = createToken({ id: actor.id, email: 'user@vietqr.vn', role: actor.role, dept: 'IT' });
+        mockActiveUser({ id: actor.id, role: actor.role, status: 'Active' });
+
+        prisma.task.findUnique.mockResolvedValueOnce({
+          id: 'TSK202611230900ABC',
+          status: 'In_Progress',
+          progress: 40,
+          startDate: null,
+          createdAt: new Date('2026-11-23T02:00:00.000Z'),
+          duration: null,
+          deadline: null,
+          assignee: 'BLC-002',
+          collaborators: ['BLC-003'],
+          supervisor: 'BLC-004',
+          createdBy: 'BLC-005',
+        });
+        prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
+        prisma.task.update.mockResolvedValueOnce({
+          ...sampleTaskRow,
+          title: `Updated by ${actor.label}`,
+          collaborators: [],
+        });
+        mockTabCounts();
+
+        const res = await request(app)
+          .put('/api/v1/tasks/TSK202611230900ABC')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            title: `Updated by ${actor.label}`,
+            type: 'DEV',
+            status: 'In_Progress',
+            progress: 50,
+          });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+      }
+    });
+
+    it('allows related Active employee to update task, returns meta.counts, and never mutates id, createdBy, or createdAt', async () => {
+      const token = createToken({ id: 'BLC-003', email: 'duyanh@vietqr.vn', role: 'Dev', dept: 'IT' });
+      mockActiveUser({ id: 'BLC-003', role: 'Dev', status: 'Active' });
+
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK202611230900ABC',
+        status: 'In_Progress',
+        progress: 40,
+        startDate: null,
+        createdAt: new Date('2026-11-23T02:00:00.000Z'),
+        duration: null,
+        deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-001',
+        collaborators: ['BLC-003'],
       });
       prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
       prisma.user.findMany
@@ -994,6 +1099,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-20T02:00:00.000Z'),
         duration: 8,
         deadline: new Date('2026-11-22T00:00:00.000Z'),
+        assignee: 'BLC-003',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
       prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
       prisma.task.update.mockResolvedValueOnce({
@@ -1040,6 +1149,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-20T02:00:00.000Z'),
         duration: 8,
         deadline: new Date('2026-11-25T00:00:00.000Z'),
+        assignee: 'BLC-002',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
 
       const res = await request(app)
@@ -1072,6 +1185,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-20T02:00:00.000Z'), // VN: 2026-11-20
         duration: 8,
         deadline: new Date('2026-11-25T00:00:00.000Z'),
+        assignee: 'BLC-002',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
 
       const res = await request(app)
@@ -1102,6 +1219,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-10T02:00:00.000Z'),
         duration: 24, // would normally require 2026-11-13
         deadline: new Date('2026-11-11T00:00:00.000Z'), // legacy deadline < minDeadline
+        assignee: 'BLC-002',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
       prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
       prisma.task.update.mockResolvedValueOnce({
@@ -1166,6 +1287,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-20T02:00:00.000Z'),
         duration: 8,
         deadline: new Date('2026-11-22T00:00:00.000Z'),
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
 
       const res = await request(app)
@@ -1196,6 +1321,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-23T02:00:00.000Z'),
         duration: null,
         deadline: null,
+        assignee: 'BLC-002',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
       prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
       prisma.task.update.mockImplementationOnce(async ({ data }) => ({
@@ -1226,6 +1355,10 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         createdAt: new Date('2026-11-23T02:00:00.000Z'),
         duration: null,
         deadline: null,
+        assignee: 'BLC-002',
+        supervisor: null,
+        createdBy: 'BLC-001',
+        collaborators: [],
       });
       prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
       prisma.task.update.mockImplementationOnce(async ({ data }) => ({

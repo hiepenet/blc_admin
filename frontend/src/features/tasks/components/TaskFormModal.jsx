@@ -27,6 +27,7 @@ import {
   formatDateTimeHM_DMY,
   getStatusForProgress,
   getProgressForStatus,
+  isUserRelatedToTask,
 } from '../constants/taskOptions.js';
 import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 import { MultiSearchableSelect } from '../../../components/ui/MultiSearchableSelect.jsx';
@@ -71,9 +72,12 @@ export function TaskFormModal({
   const [pendingCompletionData, setPendingCompletionData] = useState(null);
   const [isConfirmingComplete, setIsConfirmingComplete] = useState(false);
 
-  const isLocked =
+  const isCompletedLocked =
     isEdit &&
     Boolean(loadedTask && (loadedTask.status === 'Completed' || Number(loadedTask.progress) >= 100));
+  const hasEditPermission =
+    !isEdit || !loadedTask || isUserRelatedToTask(loadedTask, currentUser);
+  const isReadOnly = isCompletedLocked || !hasEditPermission;
 
   const loadedTaskRef = useRef(null);
   const scheduleTouchedRef = useRef(false);
@@ -262,7 +266,7 @@ export function TaskFormModal({
   const durationField = register('duration');
 
   const handleDurationChange = (event) => {
-    if (isLocked) return;
+    if (isReadOnly) return;
     durationField.onChange(event);
     scheduleTouchedRef.current = true;
 
@@ -283,7 +287,7 @@ export function TaskFormModal({
   };
 
   const handleStatusChange = (event) => {
-    if (isLocked) return;
+    if (isReadOnly) return;
     const nextStatus = event.target.value;
     const syncedProgress = getProgressForStatus(nextStatus, currentProgress);
     setValue('status', nextStatus, { shouldValidate: true, shouldDirty: true });
@@ -291,7 +295,7 @@ export function TaskFormModal({
   };
 
   const handleProgressChange = (event) => {
-    if (isLocked) return;
+    if (isReadOnly) return;
     const nextProgress = Number(event.target.value);
     const syncedStatus = getStatusForProgress(nextProgress, currentStatus);
     setValue('progress', nextProgress, { shouldValidate: true, shouldDirty: true });
@@ -339,7 +343,7 @@ export function TaskFormModal({
   };
 
   const onSubmit = async (data) => {
-    if (isLocked) return;
+    if (isReadOnly) return;
     setServerError('');
 
     const shouldEnforceMin = !isEdit || scheduleTouchedRef.current;
@@ -416,10 +420,10 @@ export function TaskFormModal({
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                isLocked ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'
+                isCompletedLocked ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'
               }`}
             >
-              {isLocked ? (
+              {isCompletedLocked ? (
                 <Lock className="w-5 h-5" aria-hidden="true" />
               ) : (
                 <ClipboardList className="w-5 h-5" aria-hidden="true" />
@@ -428,7 +432,7 @@ export function TaskFormModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id="task-form-modal-title" className="text-base font-bold text-slate-900">
-                  {isLocked
+                  {isReadOnly
                     ? 'Chi tiết công việc'
                     : isEdit
                       ? 'Cập nhật công việc'
@@ -439,7 +443,7 @@ export function TaskFormModal({
                     {loadedTask.id}
                   </span>
                 )}
-                {isLocked && (
+                {isCompletedLocked && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
                     <Lock className="w-3 h-3" aria-hidden="true" />
                     Đã hoàn thành · Đã khóa
@@ -508,7 +512,7 @@ export function TaskFormModal({
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col min-h-0 flex-1" noValidate>
             <div className="p-6 overflow-y-auto flex-1 space-y-4">
-              {isLocked && (
+              {isCompletedLocked && (
                 <div
                   role="status"
                   className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-emerald-800 text-sm"
@@ -546,7 +550,7 @@ export function TaskFormModal({
                     <input
                       id="task-title"
                       type="text"
-                      disabled={isLocked}
+                      disabled={isReadOnly}
                       placeholder="Nhập tiêu đề công việc..."
                       {...register('title')}
                       className={`${inputClass(Boolean(errors.title))} text-base font-medium`}
@@ -576,7 +580,7 @@ export function TaskFormModal({
                           id="task-description"
                           value={field.value}
                           onChange={field.onChange}
-                          disabled={isLocked || isSubmitting}
+                          disabled={isReadOnly || isSubmitting}
                           error={Boolean(errors.description)}
                           minHeightClass="min-h-[360px]"
                           ariaLabel="Mô tả công việc"
@@ -609,7 +613,7 @@ export function TaskFormModal({
                           options={taskTypeOptions}
                           value={field.value}
                           onChange={field.onChange}
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           placeholder="Chọn loại công việc..."
                           searchPlaceholder="Tìm nhanh loại công việc..."
                           error={Boolean(errors.type)}
@@ -639,7 +643,7 @@ export function TaskFormModal({
                           options={employeeOptions}
                           value={field.value}
                           onChange={field.onChange}
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           allowClear
                           clearLabel="Chưa phân công"
                           placeholder="Chọn người thực hiện..."
@@ -668,7 +672,7 @@ export function TaskFormModal({
                           options={employeeOptions}
                           value={field.value}
                           onChange={field.onChange}
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           allowClear
                           clearLabel="Không có"
                           placeholder="Không có"
@@ -697,7 +701,7 @@ export function TaskFormModal({
                           options={employeeOptions}
                           value={field.value}
                           onChange={field.onChange}
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           placeholder="Chọn người phối hợp..."
                           searchPlaceholder="Tìm nhanh người phối hợp..."
                           error={Boolean(errors.collaborators)}
@@ -722,7 +726,7 @@ export function TaskFormModal({
                           <DateInputVN
                             id="task-start-date"
                             value={field.value}
-                            disabled={isLocked}
+                            disabled={isReadOnly}
                             onChange={(nextVal) => {
                               scheduleTouchedRef.current = true;
                               field.onChange(nextVal);
@@ -755,7 +759,7 @@ export function TaskFormModal({
                         min="0"
                         max="100000"
                         step="0.5"
-                        disabled={isLocked}
+                        disabled={isReadOnly}
                         placeholder="8"
                         {...durationField}
                         onChange={handleDurationChange}
@@ -784,7 +788,7 @@ export function TaskFormModal({
                           id="task-deadline"
                           value={field.value}
                           min={effectivePickerMinYmd}
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           onChange={(nextVal) => {
                             scheduleTouchedRef.current = true;
                             field.onChange(nextVal);
@@ -813,7 +817,7 @@ export function TaskFormModal({
                         />
                       )}
                     />
-                    {effectivePickerMinYmd && !isLocked && (
+                    {effectivePickerMinYmd && !isReadOnly && (
                       <p className="mt-1 text-xs text-slate-500">
                         Tối thiểu:{' '}
                         <span className="font-semibold text-slate-700">
@@ -839,7 +843,7 @@ export function TaskFormModal({
                       </label>
                       <select
                         id="task-priority"
-                        disabled={isLocked}
+                        disabled={isReadOnly}
                         {...register('priority')}
                         className={inputClass(Boolean(errors.priority))}
                       >
@@ -863,7 +867,7 @@ export function TaskFormModal({
                       </label>
                       <select
                         id="task-status"
-                        disabled={isLocked}
+                        disabled={isReadOnly}
                         value={currentStatus}
                         onChange={handleStatusChange}
                         className={inputClass(Boolean(errors.status))}
@@ -927,7 +931,7 @@ export function TaskFormModal({
                           min="0"
                           max="100"
                           step="1"
-                          disabled={isLocked}
+                          disabled={isReadOnly}
                           value={currentProgress}
                           onChange={handleProgressChange}
                           className={`task-progress-range absolute inset-0 w-full h-full cursor-pointer ${
@@ -969,41 +973,53 @@ export function TaskFormModal({
             </div>
 
             {/* Footer Actions */}
-            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
-              {isLocked ? (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  Đóng
-                </button>
-              ) : (
-                <>
+            <div className="flex items-center justify-between gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
+              <div className="min-w-0">
+                {isReadOnly && (
+                  <p className="text-xs italic text-slate-500">
+                    {isCompletedLocked
+                      ? '* Công việc đã hoàn thành và bị khóa — bạn chỉ có quyền xem.'
+                      : '* Bạn chỉ có quyền xem công việc này.'}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                {isReadOnly ? (
                   <button
                     type="button"
                     onClick={onClose}
-                    disabled={isSubmitting || isConfirmingComplete}
-                    className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
-                    Hủy
+                    Đóng
                   </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting || isConfirmingComplete}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Đang lưu...
-                      </>
-                    ) : (
-                      'Lưu công việc'
-                    )}
-                  </button>
-                </>
-              )}
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      disabled={isSubmitting || isConfirmingComplete}
+                      className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || isConfirmingComplete}
+                      className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          Đang lưu...
+                        </>
+                      ) : (
+                        'Lưu công việc'
+                      )}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </form>
         )}

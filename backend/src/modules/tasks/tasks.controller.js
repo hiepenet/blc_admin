@@ -86,7 +86,7 @@ export async function updateTask(req, res, next) {
     const { id } = taskIdParamSchema.parse(req.params);
     const { mine } = mineQuerySchema.parse(req.query);
     const validatedData = updateTaskSchema.parse(req.body);
-    const { task, counts } = await tasksService.updateTask(id, validatedData, req.user.id, { mine });
+    const { task, counts } = await tasksService.updateTask(id, validatedData, req.user, { mine });
 
     return res.status(200).json({
       success: true,

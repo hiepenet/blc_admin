@@ -214,3 +214,27 @@ export function getProgressForStatus(newStatus, currentProgress = 0) {
   }
   return p;
 }
+
+export function isUserRelatedToTask(task, user) {
+  if (!task || !user) return false;
+  if (user.role === 'BoD') return true;
+  const userId = user.id;
+  if (!userId) return false;
+  if (
+    task.assignee === userId ||
+    task.supervisor === userId ||
+    task.createdBy === userId
+  ) {
+    return true;
+  }
+  if (Array.isArray(task.collaborators) && task.collaborators.includes(userId)) {
+    return true;
+  }
+  if (
+    Array.isArray(task.collaboratorUsers) &&
+    task.collaboratorUsers.some((u) => u?.id === userId)
+  ) {
+    return true;
+  }
+  return false;
+}

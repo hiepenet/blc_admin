@@ -8,6 +8,7 @@ import { RoleProtectedRoute } from '../components/shared/RoleProtectedRoute.jsx'
 import { MainLayout } from '../layouts/MainLayout.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
 import TasksPage from '../features/tasks/pages/TasksPage.jsx';
+import IssuesPage from '../features/issues/pages/IssuesPage.jsx';
 import UsersPage from '../features/users/pages/UsersPage.jsx';
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/" element={<DashboardPage />} />
               <Route path="/dashboard" element={<Navigate to="/" replace />} />
               <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/issues" element={<IssuesPage />} />
               <Route element={<RoleProtectedRoute allowedRoles={['BoD']} />}>
                 <Route path="/users" element={<UsersPage />} />
               </Route>
