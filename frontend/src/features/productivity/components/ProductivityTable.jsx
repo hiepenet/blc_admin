@@ -8,6 +8,13 @@ import {
   Loader2,
   Users,
 } from 'lucide-react';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
+
+const PRODUCTIVITY_DEPT_OPTIONS = [
+  { value: 'IT', label: 'Bộ phận IT' },
+  { value: 'Sale', label: 'Bộ phận Sale' },
+  { value: 'Finance', label: 'Bộ phận Finance' },
+];
 
 export function formatOffDays(value) {
   const num = Number(value);
@@ -100,17 +107,21 @@ export function ProductivityTable({
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Lọc bộ phận năng suất"
+          <SearchableSelect
+            role="combobox"
+            ariaLabel="Lọc bộ phận năng suất"
+            options={PRODUCTIVITY_DEPT_OPTIONS}
             value={deptFilter}
-            onChange={(e) => onDeptFilterChange?.(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-          >
-            <option value="">Tất cả bộ phận</option>
-            <option value="IT">Bộ phận IT</option>
-            <option value="Sale">Bộ phận Sale</option>
-            <option value="Finance">Bộ phận Finance</option>
-          </select>
+            onChange={(val) => onDeptFilterChange?.(val)}
+            placeholder="Tất cả bộ phận"
+            searchPlaceholder="Tìm nhanh bộ phận..."
+            emptyText="Không tìm thấy bộ phận"
+            allowClear
+            clearLabel="Tất cả bộ phận"
+            className="w-48"
+            triggerClassName="!bg-white !py-2"
+            placeholderClassName="text-slate-700 font-medium"
+          />
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import {
@@ -10,13 +10,14 @@ import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { ProtectedRoute } from '../components/shared/ProtectedRoute.jsx';
 import { RoleProtectedRoute } from '../components/shared/RoleProtectedRoute.jsx';
 import { MainLayout } from '../layouts/MainLayout.jsx';
-import DashboardPage from '../pages/DashboardPage.jsx';
-import TasksPage from '../features/tasks/pages/TasksPage.jsx';
-import IssuesPage from '../features/issues/pages/IssuesPage.jsx';
-import OffRequestsPage from '../features/offRequests/pages/OffRequestsPage.jsx';
-import UsersPage from '../features/users/pages/UsersPage.jsx';
-import ProductivityPage from '../features/productivity/pages/ProductivityPage.jsx';
-import CustomersPage from '../features/customers/pages/CustomersPage.jsx';
+
+const DashboardPage = lazy(() => import('../pages/DashboardPage.jsx'));
+const TasksPage = lazy(() => import('../features/tasks/pages/TasksPage.jsx'));
+const IssuesPage = lazy(() => import('../features/issues/pages/IssuesPage.jsx'));
+const OffRequestsPage = lazy(() => import('../features/offRequests/pages/OffRequestsPage.jsx'));
+const UsersPage = lazy(() => import('../features/users/pages/UsersPage.jsx'));
+const ProductivityPage = lazy(() => import('../features/productivity/pages/ProductivityPage.jsx'));
+const SettingsPage = lazy(() => import('../features/settings/pages/SettingsPage.jsx'));
 
 configureToastDurations();
 
@@ -43,39 +44,39 @@ export default function App() {
             },
           }}
         />
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route element={<ProtectedRoute />}>
-            <Route element={<MainLayout />}>
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/dashboard" element={<Navigate to="/" replace />} />
-              <Route path="/tasks" element={<TasksPage />} />
-              <Route path="/issues" element={<IssuesPage />} />
-              <Route path="/off-requests" element={<OffRequestsPage />} />
-              <Route
-                element={
-                  <RoleProtectedRoute
-                    allowedRoles={['BoD', 'Sale', 'Finance']}
-                    allowedDepts={['Sale', 'Finance']}
-                  />
-                }
-              >
-                <Route path="/customers" element={<CustomersPage />} />
-              </Route>
-              <Route element={<RoleProtectedRoute allowedRoles={['BoD']} />}>
-                <Route path="/users" element={<UsersPage />} />
-              </Route>
-              <Route
-                element={
-                  <RoleProtectedRoute allowedRoles={['BoD']} allowedUserIds={['BLC-001']} />
-                }
-              >
-                <Route path="/productivity" element={<ProductivityPage />} />
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-sm font-medium text-slate-500">
+              Đang tải trang...
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<MainLayout />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<Navigate to="/" replace />} />
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/issues" element={<IssuesPage />} />
+                <Route path="/off-requests" element={<OffRequestsPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/customers" element={<Navigate to="/" replace />} />
+                <Route element={<RoleProtectedRoute allowedRoles={['BoD']} />}>
+                  <Route path="/users" element={<UsersPage />} />
+                </Route>
+                <Route
+                  element={
+                    <RoleProtectedRoute allowedRoles={['BoD']} allowedUserIds={['BLC-001']} />
+                  }
+                >
+                  <Route path="/productivity" element={<ProductivityPage />} />
+                </Route>
               </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

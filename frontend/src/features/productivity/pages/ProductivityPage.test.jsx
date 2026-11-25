@@ -178,7 +178,7 @@ describe('Productivity Leaderboard (/productivity), MainLayout & TopPerformersSe
     getProductivityLeaderboardApi.mockResolvedValue(MOCK_LEADERBOARD_DATA);
   });
 
-  it('shows Bảng xếp hạng Năng suất sidebar link in MainLayout ONLY for BLC-001 (BoD) and hides it for BLC-009 (BoD), BLC_001 (BoD), and BLC-002 (Dev)', () => {
+  it('shows Năng suất sidebar link in MainLayout ONLY for BLC-001 (BoD) and hides it for BLC-009 (BoD), BLC_001 (BoD), and BLC-002 (Dev)', () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={['/productivity']}>
         <Routes>
@@ -191,7 +191,7 @@ describe('Productivity Leaderboard (/productivity), MainLayout & TopPerformersSe
 
     const nav = screen.getByRole('navigation', { name: /Điều hướng chính/i });
     const leaderboardLink = within(nav).getByRole('link', {
-      name: /Bảng xếp hạng Năng suất/i,
+      name: /^Năng suất$/i,
     });
     expect(leaderboardLink).toBeInTheDocument();
     expect(leaderboardLink).toHaveAttribute('href', '/productivity');
@@ -225,7 +225,7 @@ describe('Productivity Leaderboard (/productivity), MainLayout & TopPerformersSe
       );
 
       expect(
-        screen.queryByRole('link', { name: /Bảng xếp hạng Năng suất/i })
+        screen.queryByRole('link', { name: /^Năng suất$/i })
       ).not.toBeInTheDocument();
       view.unmount();
     }

@@ -115,27 +115,32 @@ describe('DashboardPage & MainLayout', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('shows Danh sách công việc (/tasks), Báo cáo lỗi & Sự cố (/issues), and Quản lý Nhân viên (/users) sidebar links when user role is BoD', () => {
+  it('shows sidebar links in exact order (Dashboard, Danh sách công việc, Báo cáo lỗi & Sự cố, Năng suất, Nhân viên, Yêu cầu - Đề nghị, Cài đặt) and hides Khách hàng when user is BLC-001 (BoD)', () => {
     renderDashboardInLayout();
 
-    const tasksLink = screen.getByRole('link', { name: /Danh sách công việc/i });
-    expect(tasksLink).toBeInTheDocument();
-    expect(tasksLink).toHaveAttribute('href', '/tasks');
+    const nav = screen.getByRole('navigation', { name: /Điều hướng chính/i });
+    const navLinks = within(nav).getAllByRole('link');
+    expect(navLinks.map((link) => link.textContent.trim())).toEqual([
+      'Dashboard',
+      'Danh sách công việc',
+      'Báo cáo lỗi & Sự cố',
+      'Năng suất',
+      'Nhân viên',
+      'Yêu cầu - Đề nghị',
+      'Cài đặt',
+    ]);
 
-    const issuesLink = screen.getByRole('link', { name: /Báo cáo lỗi & Sự cố/i });
-    expect(issuesLink).toBeInTheDocument();
-    expect(issuesLink).toHaveAttribute('href', '/issues');
-
-    const offRequestsLink = screen.getByRole('link', { name: /Yêu cầu - Đề nghị/i });
-    expect(offRequestsLink).toBeInTheDocument();
-    expect(offRequestsLink).toHaveAttribute('href', '/off-requests');
-
-    const usersLink = screen.getByRole('link', { name: /Quản lý Nhân viên/i });
-    expect(usersLink).toBeInTheDocument();
-    expect(usersLink).toHaveAttribute('href', '/users');
+    expect(navLinks[0]).toHaveAttribute('href', '/');
+    expect(navLinks[1]).toHaveAttribute('href', '/tasks');
+    expect(navLinks[2]).toHaveAttribute('href', '/issues');
+    expect(navLinks[3]).toHaveAttribute('href', '/productivity');
+    expect(navLinks[4]).toHaveAttribute('href', '/users');
+    expect(navLinks[5]).toHaveAttribute('href', '/off-requests');
+    expect(navLinks[6]).toHaveAttribute('href', '/settings');
+    expect(within(nav).queryByRole('link', { name: /Khách hàng/i })).not.toBeInTheDocument();
   });
 
-  it('shows Danh sách công việc (/tasks) and Báo cáo lỗi & Sự cố (/issues) and hides Quản lý Nhân viên sidebar link when user role is Dev', () => {
+  it('shows Danh sách công việc (/tasks), Báo cáo lỗi & Sự cố (/issues), Yêu cầu - Đề nghị (/off-requests), and Cài đặt (/settings) and hides Năng suất, Khách hàng, and Nhân viên sidebar links when user role is Dev', () => {
     useAuth.mockReturnValue({
       user: {
         ...mockBodUser,
@@ -162,7 +167,12 @@ describe('DashboardPage & MainLayout', () => {
     const offRequestsLink = screen.getByRole('link', { name: /Yêu cầu - Đề nghị/i });
     expect(offRequestsLink).toBeInTheDocument();
     expect(offRequestsLink).toHaveAttribute('href', '/off-requests');
-    expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
+    const settingsLink = screen.getByRole('link', { name: /^Cài đặt$/i });
+    expect(settingsLink).toBeInTheDocument();
+    expect(settingsLink).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('link', { name: /^Năng suất$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Khách hàng$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Nhân viên$/i })).not.toBeInTheDocument();
   });
 
   it('replaces fake header search input with contextual breadcrumb and Vietnam date badge, while keeping user profile dropdown', () => {
@@ -174,6 +184,9 @@ describe('DashboardPage & MainLayout', () => {
     expect(screen.getByText('Hệ thống BLC')).toBeInTheDocument();
     expect(screen.getByText('Tổng quan Dashboard')).toBeInTheDocument();
     expect(screen.getByTestId('header-vn-date')).toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+    expect(
+      screen.getByText(/CÔNG TY CỔ PHẦN BLUECOM VIỆT NAM © 2026/i)
+    ).toBeInTheDocument();
 
     // User profile dropdown remains intact on right side of header
     const trigger = screen.getByRole('button', { name: /Menu tài khoản/i });

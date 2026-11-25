@@ -12,6 +12,26 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (
+            id.includes('@tiptap') ||
+            id.includes('prosemirror') ||
+            id.includes('dompurify')
+          ) {
+            return 'vendor-tiptap';
+          }
+          if (id.includes('lucide-react')) {
+            return 'vendor-icons';
+          }
+          return 'vendor';
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

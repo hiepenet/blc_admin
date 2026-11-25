@@ -93,6 +93,14 @@ function TasksPageContent() {
     setAssigneeFilter((prev) =>
       prev !== parsed.assigneeFilter ? parsed.assigneeFilter : prev
     );
+    const urlTaskId = (searchParams.get('taskId') || '').trim();
+    if (urlTaskId) {
+      setModalState((prev) =>
+        prev.isOpen && prev.taskId === urlTaskId
+          ? prev
+          : { isOpen: true, mode: 'edit', taskId: urlTaskId }
+      );
+    }
   }, [searchParams, isBoD]);
 
   // Server data state
@@ -313,8 +321,11 @@ function TasksPageContent() {
     [searchParams, setSearchParams, isBoD, deptFilter, assigneeFilter]
   );
 
-  const handleDeptFilterChange = (event) => {
-    const nextDept = event.target.value;
+  const handleDeptFilterChange = (eventOrValue) => {
+    const nextDept =
+      typeof eventOrValue === 'string'
+        ? eventOrValue
+        : eventOrValue?.target?.value ?? '';
     let nextAssignee = assigneeFilter;
     if (nextDept && assigneeFilter) {
       const selectedEmp = employees.find((emp) => emp.id === assigneeFilter);
@@ -408,6 +419,11 @@ function TasksPageContent() {
 
   const handleCloseModal = () => {
     setModalState({ isOpen: false, mode: 'create', taskId: null });
+    if (searchParams.has('taskId')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('taskId');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleSaveSuccess = (result, mode) => {
@@ -423,6 +439,9 @@ function TasksPageContent() {
         : 'Cập nhật công việc thành công.'
     );
     triggerRefresh();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('blc:notifications-refresh'));
+    }
   };
 
   const handleRequestDelete = (task) => {
@@ -494,22 +513,22 @@ function TasksPageContent() {
           {isBoD && (
             <>
               <div className="relative min-w-0">
-                <Building2
-                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <select
-                  aria-label="Lọc theo bộ phận"
+                <SearchableSelect
+                  ariaLabel="Lọc theo bộ phận"
+                  options={TASK_DEPT_OPTIONS.filter((opt) => opt.value !== '')}
                   value={deptFilter}
                   onChange={handleDeptFilterChange}
-                  className="w-36 xl:w-40 pl-8 pr-6 py-2 text-xs xl:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer truncate"
-                >
-                  {TASK_DEPT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Tất cả Bộ phận"
+                  searchPlaceholder="Tìm nhanh bộ phận..."
+                  emptyText="Không tìm thấy bộ phận"
+                  allowClear={true}
+                  clearLabel="Tất cả Bộ phận"
+                  leftIcon={<Building2 className="w-3.5 h-3.5 text-slate-400" />}
+                  className="w-36 xl:w-40"
+                  triggerClassName="!bg-white !py-2 !text-xs xl:!text-sm font-medium shadow-sm"
+                  placeholderClassName="text-slate-700 font-medium"
+                  dropdownClassName="min-w-[200px]"
+                />
               </div>
 
               <div className="relative min-w-0">

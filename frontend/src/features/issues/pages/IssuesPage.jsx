@@ -108,6 +108,14 @@ function IssuesPageContent() {
     setStatusGroup((prev) => (prev !== parsed.statusGroup ? parsed.statusGroup : prev));
     setSystemGroup((prev) => (prev !== parsed.systemGroup ? parsed.systemGroup : prev));
     setOnlyMine((prev) => (prev !== parsed.onlyMine ? parsed.onlyMine : prev));
+    const urlIssueId = (searchParams.get('issueId') || '').trim();
+    if (urlIssueId) {
+      setModalState((prev) =>
+        prev.isOpen && prev.issueId === urlIssueId
+          ? prev
+          : { isOpen: true, mode: 'edit', issueId: urlIssueId }
+      );
+    }
   }, [searchParams]);
 
   // Server data state
@@ -334,6 +342,11 @@ function IssuesPageContent() {
 
   const handleCloseModal = () => {
     setModalState({ isOpen: false, mode: 'create', issueId: null });
+    if (searchParams.has('issueId')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('issueId');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleSaveSuccess = (result, mode) => {
@@ -348,6 +361,9 @@ function IssuesPageContent() {
       mode === 'create' ? 'Báo cáo lỗi mới thành công.' : 'Cập nhật issue thành công.'
     );
     triggerRefresh();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('blc:notifications-refresh'));
+    }
   };
 
   const handleRequestDelete = (issue) => {

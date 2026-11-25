@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { updateUserSchema } from '../schemas/userSchemas.js';
 import { getUserByIdApi, updateUserApi } from '../api/usersApi.js';
 import { DEPT_OPTIONS, ROLE_OPTIONS, STATUS_OPTIONS } from '../constants/userOptions.js';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 
 const EMPTY_VALUES = {
   name: '',
@@ -28,11 +29,17 @@ export function UpdateUserModal({ isOpen, userId, currentUserId, onClose, onSucc
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(updateUserSchema),
     defaultValues: EMPTY_VALUES,
   });
+
+  const watchedDept = watch('dept');
+  const watchedRole = watch('role');
+  const watchedStatus = watch('status');
 
   useEffect(() => {
     if (!isOpen || !userId) {
@@ -278,17 +285,21 @@ export function UpdateUserModal({ isOpen, userId, currentUserId, onClose, onSucc
                 >
                   BỘ PHẬN (DEPT)
                 </label>
-                <select
+                <SearchableSelect
                   id="update-user-dept"
-                  {...register('dept')}
-                  className={inputClass(Boolean(errors.dept))}
-                >
-                  {DEPT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel="Bộ phận"
+                  options={DEPT_OPTIONS}
+                  value={watchedDept || 'IT'}
+                  onChange={(nextVal) =>
+                    setValue('dept', nextVal || 'IT', {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  searchPlaceholder="Tìm nhanh bộ phận..."
+                  emptyText="Không tìm thấy bộ phận"
+                  error={Boolean(errors.dept)}
+                />
                 {errors.dept && (
                   <p className="mt-1 text-xs text-red-600">{errors.dept.message}</p>
                 )}
@@ -301,18 +312,22 @@ export function UpdateUserModal({ isOpen, userId, currentUserId, onClose, onSucc
                 >
                   CHỨC VỤ (ROLE)
                 </label>
-                <select
+                <SearchableSelect
                   id="update-user-role"
-                  {...register('role')}
+                  ariaLabel="Chức vụ"
+                  options={ROLE_OPTIONS}
+                  value={watchedRole || 'Staff'}
                   disabled={isSelfEdit}
-                  className={inputClass(Boolean(errors.role), isSelfEdit)}
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextVal) =>
+                    setValue('role', nextVal || 'Staff', {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  searchPlaceholder="Tìm nhanh chức vụ..."
+                  emptyText="Không tìm thấy chức vụ"
+                  error={Boolean(errors.role)}
+                />
                 {errors.role && (
                   <p className="mt-1 text-xs text-red-600">{errors.role.message}</p>
                 )}
@@ -325,18 +340,22 @@ export function UpdateUserModal({ isOpen, userId, currentUserId, onClose, onSucc
                 >
                   TRẠNG THÁI
                 </label>
-                <select
+                <SearchableSelect
                   id="update-user-status"
-                  {...register('status')}
+                  ariaLabel="Trạng thái"
+                  options={STATUS_OPTIONS}
+                  value={watchedStatus || 'Active'}
                   disabled={isSelfEdit}
-                  className={inputClass(Boolean(errors.status), isSelfEdit)}
-                >
-                  {STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextVal) =>
+                    setValue('status', nextVal || 'Active', {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  searchPlaceholder="Tìm nhanh trạng thái..."
+                  emptyText="Không tìm thấy trạng thái"
+                  error={Boolean(errors.status)}
+                />
                 {errors.status && (
                   <p className="mt-1 text-xs text-red-600">{errors.status.message}</p>
                 )}

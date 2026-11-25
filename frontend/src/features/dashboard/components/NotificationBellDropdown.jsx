@@ -129,6 +129,23 @@ export function NotificationBellDropdown({ user }) {
 
   useEffect(() => {
     fetchNotifications(false);
+
+    const intervalId = window.setInterval(() => {
+      fetchNotifications(false);
+    }, 60000);
+
+    const handleRealtimeRefresh = () => {
+      fetchNotifications(false);
+    };
+
+    window.addEventListener('blc:entity-created', handleRealtimeRefresh);
+    window.addEventListener('blc:notifications-refresh', handleRealtimeRefresh);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('blc:entity-created', handleRealtimeRefresh);
+      window.removeEventListener('blc:notifications-refresh', handleRealtimeRefresh);
+    };
   }, [fetchNotifications]);
 
   useEffect(() => {
@@ -196,7 +213,24 @@ export function NotificationBellDropdown({ user }) {
     }
     setIsOpen(false);
     if (item?.targetPath) {
-      navigate(item.targetPath);
+      let dest = item.targetPath;
+      if (item.entityType === 'task' && item.entityId) {
+        if (dest === '/') {
+          dest = `/tasks?tab=pending&taskId=${encodeURIComponent(item.entityId)}`;
+        } else if (dest.startsWith('/tasks') && !dest.includes('taskId=')) {
+          const sep = dest.includes('?') ? '&' : '?';
+          dest = `${dest}${sep}taskId=${encodeURIComponent(item.entityId)}`;
+        }
+      } else if (
+        item.entityType === 'issue' &&
+        item.entityId &&
+        dest.startsWith('/issues') &&
+        !dest.includes('issueId=')
+      ) {
+        const sep = dest.includes('?') ? '&' : '?';
+        dest = `${dest}${sep}issueId=${encodeURIComponent(item.entityId)}`;
+      }
+      navigate(dest);
     }
   };
 
@@ -204,7 +238,15 @@ export function NotificationBellDropdown({ user }) {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setIsOpen((prev) => {
+            const nextOpen = !prev;
+            if (nextOpen) {
+              fetchNotifications(false);
+            }
+            return nextOpen;
+          });
+        }}
         aria-label="Thông báo"
         aria-expanded={isOpen}
         aria-haspopup="true"

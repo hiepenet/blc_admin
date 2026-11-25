@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { createUserSchema } from '../schemas/userSchemas.js';
 import { createUserApi, getNextUserIdApi } from '../api/usersApi.js';
 import { DEPT_OPTIONS, ROLE_OPTIONS, STATUS_OPTIONS } from '../constants/userOptions.js';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 
 const DEFAULT_VALUES = {
   name: '',
@@ -25,11 +26,17 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }) {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(createUserSchema),
     defaultValues: DEFAULT_VALUES,
   });
+
+  const watchedDept = watch('dept');
+  const watchedRole = watch('role');
+  const watchedStatus = watch('status');
 
   useEffect(() => {
     if (!isOpen) {
@@ -250,17 +257,18 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }) {
               >
                 BỘ PHẬN (DEPT)
               </label>
-              <select
+              <SearchableSelect
                 id="create-user-dept"
-                {...register('dept')}
-                className={inputClass(Boolean(errors.dept))}
-              >
-                {DEPT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Bộ phận"
+                options={DEPT_OPTIONS}
+                value={watchedDept || 'IT'}
+                onChange={(nextVal) =>
+                  setValue('dept', nextVal || 'IT', { shouldValidate: true, shouldDirty: true })
+                }
+                searchPlaceholder="Tìm nhanh bộ phận..."
+                emptyText="Không tìm thấy bộ phận"
+                error={Boolean(errors.dept)}
+              />
               {errors.dept && (
                 <p className="mt-1 text-xs text-red-600">{errors.dept.message}</p>
               )}
@@ -273,17 +281,18 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }) {
               >
                 CHỨC VỤ (ROLE)
               </label>
-              <select
+              <SearchableSelect
                 id="create-user-role"
-                {...register('role')}
-                className={inputClass(Boolean(errors.role))}
-              >
-                {ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Chức vụ"
+                options={ROLE_OPTIONS}
+                value={watchedRole || 'Staff'}
+                onChange={(nextVal) =>
+                  setValue('role', nextVal || 'Staff', { shouldValidate: true, shouldDirty: true })
+                }
+                searchPlaceholder="Tìm nhanh chức vụ..."
+                emptyText="Không tìm thấy chức vụ"
+                error={Boolean(errors.role)}
+              />
               {errors.role && (
                 <p className="mt-1 text-xs text-red-600">{errors.role.message}</p>
               )}
@@ -296,17 +305,21 @@ export function CreateUserModal({ isOpen, onClose, onSuccess }) {
               >
                 TRẠNG THÁI
               </label>
-              <select
+              <SearchableSelect
                 id="create-user-status"
-                {...register('status')}
-                className={inputClass(Boolean(errors.status))}
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Trạng thái"
+                options={STATUS_OPTIONS}
+                value={watchedStatus || 'Active'}
+                onChange={(nextVal) =>
+                  setValue('status', nextVal || 'Active', {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
+                }
+                searchPlaceholder="Tìm nhanh trạng thái..."
+                emptyText="Không tìm thấy trạng thái"
+                error={Boolean(errors.status)}
+              />
               {errors.status && (
                 <p className="mt-1 text-xs text-red-600">{errors.status.message}</p>
               )}

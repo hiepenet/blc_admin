@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Info, AlertCircle, Loader2, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { DateInputVN, isValidYmd } from '../../../components/ui/DateInputVN.jsx';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 import {
   OFF_DATETIME_OPTIONS,
   OFF_REASON_OPTIONS,
@@ -170,27 +171,24 @@ export function CreateOffRequestModal({
             >
               Loại thời gian
             </label>
-            <select
+            <SearchableSelect
               id="off-datetime-type"
+              ariaLabel="Loại thời gian"
+              options={OFF_DATETIME_OPTIONS}
               value={offDatetime}
               disabled={isSubmitting}
-              onChange={(e) => {
-                const nextType = e.target.value;
-                setOffDatetime(nextType);
-                if (nextType !== 'Multi') {
+              onChange={(nextType) => {
+                const resolvedType = nextType || 'Full';
+                setOffDatetime(resolvedType);
+                if (resolvedType !== 'Multi') {
                   setToDate(fromDate);
                 } else if (!toDate || toDate < fromDate) {
                   setToDate(fromDate);
                 }
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            >
-              {OFF_DATETIME_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              searchPlaceholder="Tìm nhanh loại thời gian..."
+              emptyText="Không tìm thấy loại thời gian"
+            />
           </div>
 
           {/* Date Fields */}
@@ -289,20 +287,20 @@ export function CreateOffRequestModal({
             >
               Lý do nghỉ *
             </label>
-            <select
+            <SearchableSelect
               id="off-reason-category"
+              ariaLabel="Lý do nghỉ"
+              options={OFF_REASON_OPTIONS.map((reason) => ({
+                value: reason,
+                label: reason,
+              }))}
               value={reasonCategory}
               disabled={isSubmitting}
-              onChange={(e) => setReasonCategory(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            >
-              <option value="">Chọn lý do nghỉ...</option>
-              {OFF_REASON_OPTIONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {reason}
-                </option>
-              ))}
-            </select>
+              onChange={(nextReason) => setReasonCategory(nextReason || '')}
+              placeholder="Chọn lý do nghỉ..."
+              searchPlaceholder="Tìm nhanh lý do nghỉ..."
+              emptyText="Không tìm thấy lý do nghỉ"
+            />
           </div>
 
           {/* Conditional Field: Chi tiết lý do * when Khác is selected */}

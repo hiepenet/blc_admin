@@ -7,6 +7,7 @@ import {
   Unlock,
   AlertCircle,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../../app/AuthContext.jsx';
@@ -15,6 +16,7 @@ import { DEPT_OPTIONS } from '../constants/userOptions.js';
 import { UsersTable } from '../components/UsersTable.jsx';
 import { CreateUserModal } from '../components/CreateUserModal.jsx';
 import { UpdateUserModal } from '../components/UpdateUserModal.jsx';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
@@ -130,8 +132,12 @@ export default function UsersPage() {
     setPage(1);
   };
 
-  const handleDeptChange = (event) => {
-    setDeptFilter(event.target.value);
+  const handleDeptChange = (eventOrValue) => {
+    const nextDept =
+      typeof eventOrValue === 'string'
+        ? eventOrValue
+        : eventOrValue?.target?.value ?? '';
+    setDeptFilter(nextDept);
     setPage(1);
   };
 
@@ -199,14 +205,29 @@ export default function UsersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-        >
-          <UserPlus className="w-4 h-4" />
-          + Thêm nhân viên
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={triggerRefresh}
+            aria-label="Làm mới danh sách"
+            title="Làm mới danh sách"
+            className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          >
+            <UserPlus className="w-4 h-4" />
+            Thêm nhân viên
+          </button>
+        </div>
       </div>
 
       {/* Search & Department Filter Bar */}
@@ -231,19 +252,20 @@ export default function UsersPage() {
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             LỌC THEO BỘ PHẬN:
           </label>
-          <select
+          <SearchableSelect
             id="dept-filter"
+            ariaLabel="Lọc theo bộ phận"
+            options={DEPT_OPTIONS}
             value={deptFilter}
             onChange={handleDeptChange}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-          >
-            <option value="">Tất cả Bộ phận</option>
-            {DEPT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            placeholder="Tất cả Bộ phận"
+            searchPlaceholder="Tìm nhanh bộ phận..."
+            emptyText="Không tìm thấy bộ phận"
+            allowClear
+            clearLabel="Tất cả Bộ phận"
+            className="w-48"
+            placeholderClassName="text-slate-800 font-medium"
+          />
         </div>
       </div>
 

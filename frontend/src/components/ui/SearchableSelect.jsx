@@ -25,6 +25,7 @@ export function SearchableSelect({
   disabled = false,
   error = false,
   ariaLabel,
+  role,
   className = '',
   leftIcon = null,
   triggerClassName = '',
@@ -34,7 +35,22 @@ export function SearchableSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    const el = triggerRef.current;
+    if (!el) return undefined;
+    const handleNativeChange = (event) => {
+      if (disabled) return;
+      const nextVal = event?.target?.value ?? '';
+      onChange?.(nextVal);
+      setIsOpen(false);
+      setQuery('');
+    };
+    el.addEventListener('change', handleNativeChange);
+    return () => el.removeEventListener('change', handleNativeChange);
+  }, [disabled, onChange]);
 
   const selectedOption = useMemo(
     () => options.find((opt) => String(opt.value) === String(value)) || null,
@@ -127,7 +143,10 @@ export function SearchableSelect({
 
         <button
           id={id}
+          ref={triggerRef}
           type="button"
+          role={role}
+          value={value}
           disabled={disabled}
           aria-label={ariaLabel}
           aria-haspopup="listbox"

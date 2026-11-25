@@ -20,6 +20,7 @@ import {
 import { OffRequestsTable } from '../components/OffRequestsTable.jsx';
 import { CreateOffRequestModal } from '../components/CreateOffRequestModal.jsx';
 import { HolidaySettingsModal } from '../components/HolidaySettingsModal.jsx';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 
 const VALID_STATUS_VALUES = ['all', 'Waiting', 'Approved', 'Reject', 'Delete'];
 
@@ -135,8 +136,11 @@ function OffRequestsPageContent() {
     setRefreshKey((prev) => prev + 1);
   }, []);
 
-  const handleStatusChange = (event) => {
-    const nextStatus = event.target.value;
+  const handleStatusChange = (eventOrValue) => {
+    const nextStatus =
+      typeof eventOrValue === 'string'
+        ? eventOrValue || 'all'
+        : eventOrValue?.target?.value || 'all';
     setStatusFilter(nextStatus);
     setPage(1);
     const nextParams = new URLSearchParams(searchParams);
@@ -339,19 +343,17 @@ function OffRequestsPageContent() {
           >
             Trạng thái duyệt
           </label>
-          <select
+          <SearchableSelect
             id="off-status-filter"
-            aria-label="Trạng thái duyệt"
+            role="combobox"
+            ariaLabel="Trạng thái duyệt"
+            options={OFF_STATUS_FILTER_OPTIONS}
             value={statusFilter}
             onChange={handleStatusChange}
-            className="w-full sm:w-72 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-          >
-            {OFF_STATUS_FILTER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            searchPlaceholder="Tìm nhanh trạng thái..."
+            emptyText="Không tìm thấy trạng thái"
+            className="w-full sm:w-72"
+          />
         </div>
       </div>
 

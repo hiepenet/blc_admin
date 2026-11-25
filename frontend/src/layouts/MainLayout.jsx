@@ -11,6 +11,7 @@ import {
   LogOut,
   Trophy,
   Building2,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
@@ -48,6 +49,7 @@ function getPageTitleForPath(pathname = '/') {
   if (pathname.startsWith('/customers')) return 'Quản lý Khách hàng';
   if (pathname.startsWith('/users')) return 'Quản lý Nhân viên';
   if (pathname.startsWith('/productivity')) return 'Bảng xếp hạng Năng suất';
+  if (pathname.startsWith('/settings')) return 'Cài đặt hệ thống';
   return 'Tổng quan Dashboard';
 }
 
@@ -102,13 +104,6 @@ export function MainLayout() {
             </NavLink>
           )}
 
-          {canAccessCustomersPage(user) && (
-            <NavLink to="/customers" className={navLinkClass}>
-              <Building2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Khách hàng
-            </NavLink>
-          )}
-
           {isBoD && (
             <NavLink to="/users" className={navLinkClass}>
               <Users className="w-5 h-5 shrink-0" />
@@ -119,6 +114,11 @@ export function MainLayout() {
           <NavLink to="/off-requests" className={navLinkClass}>
             <CalendarDays className="w-5 h-5 shrink-0" aria-hidden="true" />
             Yêu cầu - Đề nghị
+          </NavLink>
+
+          <NavLink to="/settings" className={navLinkClass}>
+            <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Cài đặt
           </NavLink>
         </nav>
 
@@ -193,8 +193,19 @@ export function MainLayout() {
         </header>
 
         {/* Page Outlet */}
-        <main className="flex-1 min-w-0">
-          <Outlet />
+        <main className="flex-1 min-w-0 flex flex-col justify-between">
+          <div className="flex-1 min-w-0">
+            <Outlet />
+          </div>
+
+          {!location.pathname.startsWith('/settings') &&
+            !location.pathname.startsWith('/productivity') && (
+              <footer className="py-4 px-6 text-center border-t border-slate-200/70 bg-slate-50 shrink-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  CÔNG TY CỔ PHẦN BLUECOM VIỆT NAM © 2026
+                </p>
+              </footer>
+            )}
         </main>
       </div>
 
