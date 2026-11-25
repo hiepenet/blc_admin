@@ -10,6 +10,7 @@ import tasksRoutes from './modules/tasks/tasks.routes.js';
 import issuesRoutes from './modules/issues/issues.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import offRequestsRoutes from './modules/offRequests/offRequests.routes.js';
+import productivityRoutes from './modules/productivity/productivity.routes.js';
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.use('/api/v1/tasks', tasksRoutes);
 app.use('/api/v1/issues', issuesRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/off-requests', offRequestsRoutes);
+app.use('/api/v1/productivity', productivityRoutes);
 
 // 404 handler
 app.use((req, res) => {

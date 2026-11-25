@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronRight,
   LogOut,
+  Trophy,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
@@ -16,6 +17,7 @@ import { ChangePasswordModal } from '../features/auth/components/ChangePasswordM
 import { NotificationBellDropdown } from '../features/dashboard/components/NotificationBellDropdown.jsx';
 import { HeaderQuickCreateMenu } from './HeaderQuickCreateMenu.jsx';
 import { getRoleLabel } from '../features/users/constants/userOptions.js';
+import { isTopWorkloadBoDUser } from '../features/tasks/constants/taskOptions.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
 const VN_WEEKDAYS = [
@@ -42,6 +44,7 @@ function getPageTitleForPath(pathname = '/') {
   if (pathname.startsWith('/issues')) return 'Báo cáo lỗi & Sự cố';
   if (pathname.startsWith('/off-requests')) return 'Yêu cầu - Đề nghị';
   if (pathname.startsWith('/users')) return 'Quản lý Nhân viên';
+  if (pathname.startsWith('/productivity')) return 'Bảng xếp hạng Năng suất';
   return 'Tổng quan Dashboard';
 }
 
@@ -98,6 +101,13 @@ export function MainLayout() {
             <NavLink to="/users" className={navLinkClass}>
               <Users className="w-5 h-5 shrink-0" />
               Quản lý Nhân viên
+            </NavLink>
+          )}
+
+          {isTopWorkloadBoDUser(user) && (
+            <NavLink to="/productivity" className={navLinkClass}>
+              <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
+              Bảng xếp hạng Năng suất
             </NavLink>
           )}
         </nav>

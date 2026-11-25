@@ -1,19 +1,30 @@
 import React from 'react';
-import { Award, Crown, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Award, Crown, Users } from 'lucide-react';
 
 export function TopPerformersSection({ performers = [] }) {
   const safePerformers = Array.isArray(performers) ? performers : [];
 
   return (
     <section aria-labelledby="dashboard-top-performers-heading" className="space-y-3.5">
-      <div className="flex items-center gap-2">
-        <Award className="w-4 h-4 text-slate-500" aria-hidden="true" />
-        <h2
-          id="dashboard-top-performers-heading"
-          className="text-xs font-bold uppercase tracking-wider text-slate-600"
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Award className="w-4 h-4 text-slate-500" aria-hidden="true" />
+          <h2
+            id="dashboard-top-performers-heading"
+            className="text-xs font-bold uppercase tracking-wider text-slate-600"
+          >
+            XẾP HẠNG NĂNG SUẤT (TOP 5)
+          </h2>
+        </div>
+
+        <Link
+          to="/productivity"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
         >
-          XẾP HẠNG NĂNG SUẤT (TOP 5)
-        </h2>
+          <span>Xem bảng xếp hạng PPI</span>
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       {safePerformers.length === 0 ? (
@@ -33,9 +44,10 @@ export function TopPerformersSection({ performers = [] }) {
             const avatarLabel = item?.avatarLabel || item?.firstName || '?';
 
             return (
-              <div
+              <Link
+                to="/productivity"
                 key={item.userId || idx}
-                className="relative bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center text-center"
+                className="relative bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center text-center hover:border-blue-300 hover:shadow-md transition-all"
               >
                 {isTopOne && (
                   <div
@@ -61,7 +73,7 @@ export function TopPerformersSection({ performers = [] }) {
                 <p className="mt-1 text-xs font-medium text-slate-500 tabular-nums">
                   {`${completedCount} hoàn thành`}
                 </p>
-              </div>
+              </Link>
             );
           })}
         </div>

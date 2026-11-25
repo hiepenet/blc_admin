@@ -3,7 +3,7 @@ import { Navigate, Outlet, Link } from 'react-router-dom';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext.jsx';
 
-export function RoleProtectedRoute({ allowedRoles = [] }) {
+export function RoleProtectedRoute({ allowedRoles = [], allowedUserIds = [] }) {
   const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -22,7 +22,14 @@ export function RoleProtectedRoute({ allowedRoles = [] }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (!allowedRoles.includes(user?.role)) {
+  const hasAllowedRole = allowedRoles.length === 0 || allowedRoles.includes(user?.role);
+  const normalizedUserId = String(user?.id || '').trim();
+  const hasAllowedUserId =
+    !Array.isArray(allowedUserIds) ||
+    allowedUserIds.length === 0 ||
+    allowedUserIds.includes(normalizedUserId);
+
+  if (!hasAllowedRole || !hasAllowedUserId) {
     return (
       <div className="p-6 md:p-8 flex items-center justify-center min-h-[70vh]">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
