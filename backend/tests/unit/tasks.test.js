@@ -18,6 +18,10 @@ import {
   toVNDateYmd,
   sanitizeTaskDescription,
   isTaskRelatedUser,
+  extractActorId,
+  isDraftVisibleToActor,
+  buildVisibleTaskWhere,
+  buildPriorityGroupWhere,
 } from '../../src/modules/tasks/tasks.service.js';
 import {
   parseBooleanQuery,
@@ -41,7 +45,12 @@ vi.mock('../../src/database/prisma.js', () => ({
       count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    issue: {
+      count: vi.fn(),
     },
   },
 }));
@@ -125,22 +134,72 @@ describe('Tasks Service pure helpers', () => {
     expect(parseDateOnly('')).toBeNull();
   });
 
-  it('normalizeStatusAndProgress enforces 2-way consistency for 0%, 1..99%, 100%', () => {
+  it('normalizeStatusAndProgress enforces 2-way consistency with In_Progress supporting 0%..99%', () => {
     expect(normalizeStatusAndProgress('Draft', 0)).toEqual({ status: 'Draft', progress: 0 });
     expect(normalizeStatusAndProgress('To_Do', 0)).toEqual({ status: 'To_Do', progress: 0 });
-    expect(normalizeStatusAndProgress('In_Progress', 0)).toEqual({ status: 'To_Do', progress: 0 });
+    expect(normalizeStatusAndProgress('In_Progress', 0)).toEqual({
+      status: 'In_Progress',
+      progress: 0,
+    });
     expect(normalizeStatusAndProgress('Completed', 0)).toEqual({ status: 'Completed', progress: 100 });
     expect(
       normalizeStatusAndProgress('Completed', 0, { status: 'Completed', progress: 100 })
     ).toEqual({ status: 'To_Do', progress: 0 });
     expect(normalizeStatusAndProgress('In_Progress', undefined)).toEqual({
       status: 'In_Progress',
-      progress: 10,
+      progress: 0,
+    });
+    expect(normalizeStatusAndProgress('In_Progress', null, { progress: 0 })).toEqual({
+      status: 'In_Progress',
+      progress: 0,
+    });
+    expect(normalizeStatusAndProgress('In_Progress', undefined, { progress: 45 })).toEqual({
+      status: 'In_Progress',
+      progress: 45,
     });
     expect(normalizeStatusAndProgress('Draft', 10)).toEqual({ status: 'In_Progress', progress: 10 });
     expect(normalizeStatusAndProgress('To_Do', 55)).toEqual({ status: 'In_Progress', progress: 55 });
     expect(normalizeStatusAndProgress('In_Progress', 100)).toEqual({ status: 'Completed', progress: 100 });
     expect(normalizeStatusAndProgress('Draft', 100)).toEqual({ status: 'Completed', progress: 100 });
+  });
+
+  it('extractActorId, isDraftVisibleToActor, and buildVisibleTaskWhere enforce strict Draft isolation without BoD bypass', () => {
+    expect(extractActorId('  BLC-001 ')).toBe('BLC-001');
+    expect(extractActorId({ id: ' BLC-002 ', role: 'BoD' })).toBe('BLC-002');
+    expect(extractActorId('')).toBeNull();
+    expect(extractActorId(null)).toBeNull();
+    expect(extractActorId({})).toBeNull();
+
+    const draftTask = {
+      id: 'TSK_DRAFT_1',
+      status: 'Draft',
+      createdBy: 'BLC-002',
+      assignee: 'BLC-003',
+      supervisor: 'BLC-004',
+      collaborators: [' BLC-005 '],
+    };
+
+    expect(isDraftVisibleToActor(null, { id: 'BLC-002', role: 'Dev' })).toBe(false);
+    expect(isDraftVisibleToActor({ ...draftTask, status: 'To_Do' }, { id: 'BLC-099', role: 'Dev' })).toBe(true);
+    expect(isDraftVisibleToActor(draftTask, 'BLC-002')).toBe(true); // createdBy
+    expect(isDraftVisibleToActor(draftTask, { id: 'BLC-003', role: 'Dev' })).toBe(true); // assignee
+    expect(isDraftVisibleToActor(draftTask, { id: 'BLC-004', role: 'Manager' })).toBe(true); // supervisor
+    expect(isDraftVisibleToActor(draftTask, { id: 'BLC-005', role: 'Staff' })).toBe(true); // collaborator (trimmed)
+
+    // Unrelated users including BoD must NOT see Draft
+    expect(isDraftVisibleToActor(draftTask, { id: 'BLC-001', role: 'BoD' })).toBe(false);
+    expect(isDraftVisibleToActor(draftTask, { id: 'BLC-099', role: 'Dev' })).toBe(false);
+    expect(isDraftVisibleToActor(draftTask, null)).toBe(false);
+
+    expect(buildVisibleTaskWhere(null)).toEqual({ status: { not: 'Draft' } });
+    expect(buildVisibleTaskWhere({ id: 'BLC-002', role: 'BoD' })).toEqual({
+      OR: [
+        { status: { not: 'Draft' } },
+        {
+          AND: [{ status: 'Draft' }, buildMineWhere('BLC-002')],
+        },
+      ],
+    });
   });
 
   it('buildUrgentDueWhere includes To_Do and In_Progress, excludes Draft and Completed, and uses UTC+7 today + 2 days', () => {
@@ -181,6 +240,27 @@ describe('Tasks Service pure helpers', () => {
     expect(listTasksQuerySchema.parse({ mine: 'true' }).mine).toBe(true);
     expect(listTasksQuerySchema.parse({ mine: 'false' }).mine).toBe(false);
     expect(() => listTasksQuerySchema.parse({ mine: 'yes' })).toThrow();
+
+    expect(listTasksQuerySchema.parse({ type: '  DevOps - CI/CD  ', priorityGroup: 'high' })).toEqual(
+      expect.objectContaining({
+        type: 'DevOps - CI/CD',
+        priorityGroup: 'high',
+      })
+    );
+    expect(listTasksQuerySchema.parse({ type: 'all', priorityGroup: '' })).toEqual(
+      expect.objectContaining({
+        type: undefined,
+        priorityGroup: 'all',
+      })
+    );
+    expect(() => listTasksQuerySchema.parse({ priorityGroup: 'invalid' })).toThrow(
+      'Nhóm độ ưu tiên không hợp lệ'
+    );
+    expect(buildPriorityGroupWhere('high')).toEqual({
+      priority: { in: ['High', 'Urgent'] },
+    });
+    expect(buildPriorityGroupWhere('all')).toEqual({});
+    expect(buildPriorityGroupWhere()).toEqual({});
   });
 
   it('buildMineWhere builds 4-role OR clause including collaborators jsonb array_contains', () => {
@@ -403,20 +483,22 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
     it('filters correctly by each tab (urgentDue, inProgress, pending, completed) and search + sort', async () => {
       const token = createToken();
+      const expectedVisibleWhere = buildVisibleTaskWhere('BLC-002');
 
       const tabExpectations = [
         {
           tab: 'urgentDue',
           checkWhere: (where) => {
-            expect(where.AND).toHaveLength(2);
-            expect(where.AND[0].status).toEqual({ in: ['To_Do', 'In_Progress'] });
-            expect(where.AND[0].OR).toEqual(
+            expect(where.AND).toHaveLength(3);
+            expect(where.AND[0]).toEqual(expectedVisibleWhere);
+            expect(where.AND[1].status).toEqual({ in: ['To_Do', 'In_Progress'] });
+            expect(where.AND[1].OR).toEqual(
               expect.arrayContaining([
                 { priority: { in: ['High', 'Urgent'] } },
                 expect.objectContaining({ deadline: { lte: expect.any(Date) } }),
               ])
             );
-            expect(where.AND[1].OR).toEqual([
+            expect(where.AND[2].OR).toEqual([
               { id: { contains: 'api', mode: 'insensitive' } },
               { title: { contains: 'api', mode: 'insensitive' } },
               { description: { contains: 'api', mode: 'insensitive' } },
@@ -426,19 +508,22 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         {
           tab: 'inProgress',
           checkWhere: (where) => {
-            expect(where.AND[0]).toEqual({ status: 'In_Progress' });
+            expect(where.AND[0]).toEqual(expectedVisibleWhere);
+            expect(where.AND[1]).toEqual({ status: 'In_Progress' });
           },
         },
         {
           tab: 'pending',
           checkWhere: (where) => {
-            expect(where.AND[0]).toEqual({ status: { in: ['Draft', 'To_Do'] } });
+            expect(where.AND[0]).toEqual(expectedVisibleWhere);
+            expect(where.AND[1]).toEqual({ status: { in: ['Draft', 'To_Do'] } });
           },
         },
         {
           tab: 'completed',
           checkWhere: (where) => {
-            expect(where.AND[0]).toEqual({ status: 'Completed' });
+            expect(where.AND[0]).toEqual(expectedVisibleWhere);
+            expect(where.AND[1]).toEqual({ status: 'Completed' });
           },
         },
       ];
@@ -506,10 +591,13 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         completed: 2,
       });
 
-      const expectedMineWhere = buildMineWhere('BLC-002');
+      const expectedBaseWhere = combineWhere(
+        buildVisibleTaskWhere('BLC-002'),
+        buildMineWhere('BLC-002')
+      );
       const findManyWhere = prisma.task.findMany.mock.calls[0][0].where;
       expect(findManyWhere.AND).toHaveLength(3);
-      expect(findManyWhere.AND[0]).toEqual(expectedMineWhere);
+      expect(findManyWhere.AND[0]).toEqual(expectedBaseWhere);
       expect(findManyWhere.AND[1].status).toEqual({ in: ['To_Do', 'In_Progress'] });
       expect(findManyWhere.AND[2].OR).toEqual([
         { id: { contains: 'VA', mode: 'insensitive' } },
@@ -517,23 +605,23 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         { description: { contains: 'VA', mode: 'insensitive' } },
       ]);
 
-      // count[0] is total, count[1..5] are the 5 tab counts scoped by mineWhere
+      // count[0] is total, count[1..5] are the 5 tab counts scoped by baseWhere (visible + mine)
       expect(prisma.task.count).toHaveBeenCalledTimes(6);
       expect(prisma.task.count.mock.calls[0][0].where).toEqual(findManyWhere);
-      expect(prisma.task.count.mock.calls[1][0].where).toEqual(expectedMineWhere);
-      expect(prisma.task.count.mock.calls[2][0].where.AND[0]).toEqual(expectedMineWhere);
+      expect(prisma.task.count.mock.calls[1][0].where).toEqual(expectedBaseWhere);
+      expect(prisma.task.count.mock.calls[2][0].where.AND[0]).toEqual(expectedBaseWhere);
       expect(prisma.task.count.mock.calls[3][0].where).toEqual({
-        AND: [expectedMineWhere, { status: 'In_Progress' }],
+        AND: [expectedBaseWhere, { status: 'In_Progress' }],
       });
       expect(prisma.task.count.mock.calls[4][0].where).toEqual({
-        AND: [expectedMineWhere, { status: { in: ['Draft', 'To_Do'] } }],
+        AND: [expectedBaseWhere, { status: { in: ['Draft', 'To_Do'] } }],
       });
       expect(prisma.task.count.mock.calls[5][0].where).toEqual({
-        AND: [expectedMineWhere, { status: 'Completed' }],
+        AND: [expectedBaseWhere, { status: 'Completed' }],
       });
     });
 
-    it('treats mine=false as unfiltered (does not apply mineWhere)', async () => {
+    it('treats mine=false as unfiltered by mineWhere while still applying buildVisibleTaskWhere', async () => {
       const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
       mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
 
@@ -551,8 +639,9 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
-      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual({});
-      expect(prisma.task.count.mock.calls[1][0].where).toEqual({});
+      const expectedVisible = buildVisibleTaskWhere('BLC-002');
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual(expectedVisible);
+      expect(prisma.task.count.mock.calls[1][0].where).toEqual(expectedVisible);
     });
 
     it('returns 400 VALIDATION_ERROR for invalid mine query value', async () => {
@@ -565,6 +654,45 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('filters by type (including special characters like DevOps - CI/CD) and priorityGroup=high, scoping findMany, total, and all 5 tab counts', async () => {
+      const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+
+      prisma.task.findMany.mockResolvedValueOnce([]);
+      prisma.task.count
+        .mockResolvedValueOnce(3) // total
+        .mockResolvedValueOnce(3) // all
+        .mockResolvedValueOnce(3) // urgentDue
+        .mockResolvedValueOnce(1) // inProgress
+        .mockResolvedValueOnce(1) // pending
+        .mockResolvedValueOnce(1); // completed
+
+      const res = await request(app)
+        .get('/api/v1/tasks?type=DevOps%20-%20CI%2FCD&priorityGroup=high')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.meta.counts).toEqual({
+        all: 3,
+        urgentDue: 3,
+        inProgress: 1,
+        pending: 1,
+        completed: 1,
+      });
+
+      const expectedBaseWhere = combineWhere(
+        buildVisibleTaskWhere('BLC-002'),
+        { type: 'DevOps - CI/CD' },
+        { priority: { in: ['High', 'Urgent'] } }
+      );
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual(expectedBaseWhere);
+      expect(prisma.task.count.mock.calls[0][0].where).toEqual(expectedBaseWhere);
+      expect(prisma.task.count.mock.calls[1][0].where).toEqual(expectedBaseWhere);
+      expect(prisma.task.count.mock.calls[3][0].where).toEqual({
+        AND: [expectedBaseWhere, { status: 'In_Progress' }],
+      });
     });
   });
 
@@ -644,10 +772,32 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('TASK_NOT_FOUND');
     });
+
+    it('returns 404 TASK_NOT_FOUND when viewing another user Draft task even for unrelated BoD', async () => {
+      const bodToken = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC-001', role: 'BoD', status: 'Active' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        ...sampleTaskRow,
+        id: 'TSK_PRIVATE_DRAFT',
+        status: 'Draft',
+        progress: 0,
+        createdBy: 'BLC-002',
+        assignee: 'BLC-002',
+        supervisor: 'BLC-003',
+        collaborators: [],
+      });
+
+      const res = await request(app)
+        .get('/api/v1/tasks/TSK_PRIVATE_DRAFT')
+        .set('Authorization', `Bearer ${bodToken}`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('TASK_NOT_FOUND');
+    });
   });
 
   describe('POST /api/v1/tasks', () => {
-    it('creates a task with generated TSK ID, sets createdBy from actor, normalizes status/progress, returns 201 with meta.counts', async () => {
+    it('creates a task in To_Do (or Draft) with 0% progress, sets createdBy from actor, returns 201 with meta.counts', async () => {
       const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
       mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
 
@@ -670,8 +820,8 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       const expectedCounts = mockTabCounts({
         all: 13,
         urgentDue: 5,
-        inProgress: 6,
-        pending: 3,
+        inProgress: 5,
+        pending: 4,
         completed: 4,
       });
 
@@ -689,8 +839,8 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
           startDate: todayYmd,
           deadline: deadlineYmd,
           duration: 6.5,
-          status: 'Draft',
-          progress: 20, // should normalize to In_Progress
+          status: 'To_Do',
+          progress: 0,
           createdBy: 'BLC-999', // must be ignored
         });
 
@@ -702,11 +852,34 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       const createArg = prisma.task.create.mock.calls[0][0].data;
       expect(createArg.id).toMatch(/^TSK\d{12}[A-Z0-9]{3}$/);
       expect(createArg.createdBy).toBe('BLC-002');
-      expect(createArg.status).toBe('In_Progress');
-      expect(createArg.progress).toBe(20);
+      expect(createArg.status).toBe('To_Do');
+      expect(createArg.progress).toBe(0);
       expect(createArg.collaborators).toEqual(['BLC-003']);
       expect(createArg.startDate).toEqual(parseDateOnly(todayYmd));
       expect(createArg.deadline).toEqual(parseDateOnly(deadlineYmd));
+    });
+
+    it('rejects creating a task with In_Progress, Completed, or progress > 0 with 400 INVALID_STATUS_TRANSITION', async () => {
+      const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
+
+      const invalidPayloads = [
+        { title: 'Nhảy cóc sang In_Progress', type: 'DEV', status: 'In_Progress', progress: 0 },
+        { title: 'Nhảy cóc sang Completed', type: 'DEV', status: 'Completed', progress: 100 },
+        { title: 'Tạo mới với progress > 0', type: 'DEV', status: 'Draft', progress: 20 },
+      ];
+
+      for (const payload of invalidPayloads) {
+        mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+        const res = await request(app)
+          .post('/api/v1/tasks')
+          .set('Authorization', `Bearer ${token}`)
+          .send(payload);
+
+        expect(res.status).toBe(400);
+        expect(res.body.success).toBe(false);
+        expect(res.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+      }
+      expect(prisma.task.create).not.toHaveBeenCalled();
     });
 
     it('returns 400 DEADLINE_TOO_EARLY when deadline is earlier than today + ceil(duration / 8)', async () => {
@@ -768,7 +941,9 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.meta).toEqual({ counts: expectedCounts });
-      expect(prisma.task.count.mock.calls[0][0].where).toEqual(buildMineWhere('BLC-002'));
+      expect(prisma.task.count.mock.calls[0][0].where).toEqual(
+        combineWhere(buildVisibleTaskWhere('BLC-002'), buildMineWhere('BLC-002'))
+      );
     });
 
     it('returns 400 VALIDATION_ERROR when deadline is earlier than startDate', async () => {
@@ -1093,8 +1268,9 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       prisma.task.findUnique.mockResolvedValueOnce({
         id: 'TSK202611230900ABC',
-        status: 'To_Do',
-        progress: 0,
+        status: 'In_Progress',
+        accepted: true,
+        progress: 50,
         startDate: new Date('2026-11-20T00:00:00.000Z'),
         createdAt: new Date('2026-11-20T02:00:00.000Z'),
         duration: 8,
@@ -1134,7 +1310,219 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.meta).toEqual({ counts: expectedCounts });
-      expect(prisma.task.count.mock.calls[0][0].where).toEqual(buildMineWhere('BLC-003'));
+      expect(prisma.task.count.mock.calls[0][0].where).toEqual(
+        combineWhere(buildVisibleTaskWhere('BLC-003'), buildMineWhere('BLC-003'))
+      );
+    });
+
+    it('returns 404 TASK_NOT_FOUND when an unrelated user (including BoD) attempts to update a Draft task', async () => {
+      const bodToken = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC-001', role: 'BoD', status: 'Active' });
+
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK_DRAFT_PRIVATE',
+        status: 'Draft',
+        accepted: false,
+        progress: 0,
+        startDate: null,
+        createdAt: new Date('2026-11-23T02:00:00.000Z'),
+        duration: null,
+        deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-003',
+        createdBy: 'BLC-002',
+        collaborators: [],
+      });
+
+      const res = await request(app)
+        .put('/api/v1/tasks/TSK_DRAFT_PRIVATE')
+        .set('Authorization', `Bearer ${bodToken}`)
+        .send({
+          title: 'BoD không liên quan sửa Draft',
+          type: 'DEV',
+          status: 'To_Do',
+        });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('TASK_NOT_FOUND');
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('blocks updating a To_Do (accepted=false) task with 409 TASK_PENDING_APPROVAL even for BoD and creator', async () => {
+      for (const actor of [
+        { id: 'BLC-001', role: 'BoD' },
+        { id: 'BLC-002', role: 'Dev' },
+      ]) {
+        mockActiveUser({ id: actor.id, role: actor.role, status: 'Active' });
+        const token = createToken({ id: actor.id, email: 'u@vietqr.vn', role: actor.role, dept: 'IT' });
+
+        prisma.task.findUnique.mockResolvedValueOnce({
+          id: 'TSK_TODO_PENDING',
+          status: 'To_Do',
+          accepted: false,
+          progress: 0,
+          startDate: null,
+          createdAt: new Date('2026-11-23T02:00:00.000Z'),
+          duration: null,
+          deadline: null,
+          assignee: 'BLC-002',
+          supervisor: 'BLC-001',
+          createdBy: 'BLC-002',
+          collaborators: [],
+        });
+
+        const res = await request(app)
+          .put('/api/v1/tasks/TSK_TODO_PENDING')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            title: 'Cố sửa task đang chờ duyệt',
+            type: 'DEV',
+            status: 'In_Progress',
+            progress: 10,
+          });
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('TASK_PENDING_APPROVAL');
+      }
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('enforces valid status transitions on PUT: Draft->To_Do allowed, Draft->In_Progress/Completed blocked (400), In_Progress at 0% allowed (200), In_Progress->Draft/To_Do blocked (400)', async () => {
+      const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
+
+      // 1) Draft -> In_Progress blocked with 400 INVALID_STATUS_TRANSITION
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK_DRAFT_1',
+        status: 'Draft',
+        accepted: false,
+        progress: 0,
+        startDate: null,
+        createdAt: new Date('2026-11-23T02:00:00.000Z'),
+        duration: null,
+        deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-002',
+        collaborators: [],
+      });
+
+      const resDraftToInProgress = await request(app)
+        .put('/api/v1/tasks/TSK_DRAFT_1')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Nhảy cóc từ Draft sang In_Progress',
+          type: 'DEV',
+          status: 'In_Progress',
+          progress: 0,
+        });
+      expect(resDraftToInProgress.status).toBe(400);
+      expect(resDraftToInProgress.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+
+      // 2) Draft -> To_Do allowed (200)
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK_DRAFT_1',
+        status: 'Draft',
+        accepted: false,
+        progress: 0,
+        startDate: null,
+        createdAt: new Date('2026-11-23T02:00:00.000Z'),
+        duration: null,
+        deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-002',
+        collaborators: [],
+      });
+      prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
+      prisma.task.update.mockImplementationOnce(async ({ data }) => ({
+        ...sampleTaskRow,
+        ...data,
+        collaborators: [],
+      }));
+      mockTabCounts();
+
+      const resDraftToToDo = await request(app)
+        .put('/api/v1/tasks/TSK_DRAFT_1')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Gửi chờ phê duyệt',
+          type: 'DEV',
+          status: 'To_Do',
+          progress: 0,
+        });
+      expect(resDraftToToDo.status).toBe(200);
+      expect(resDraftToToDo.body.data.task.status).toBe('To_Do');
+      expect(resDraftToToDo.body.data.task.progress).toBe(0);
+
+      // 3) In_Progress -> Draft or To_Do blocked with 400 INVALID_STATUS_TRANSITION
+      for (const badStatus of ['Draft', 'To_Do']) {
+        mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+        prisma.task.findUnique.mockResolvedValueOnce({
+          id: 'TSK_IN_PROGRESS_1',
+          status: 'In_Progress',
+          accepted: true,
+          progress: 25,
+          startDate: null,
+          createdAt: new Date('2026-11-23T02:00:00.000Z'),
+          duration: null,
+          deadline: null,
+          assignee: 'BLC-002',
+          supervisor: 'BLC-001',
+          createdBy: 'BLC-002',
+          collaborators: [],
+        });
+
+        const resDowngrade = await request(app)
+          .put('/api/v1/tasks/TSK_IN_PROGRESS_1')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            title: 'Hạ ngược trạng thái',
+            type: 'DEV',
+            status: badStatus,
+            progress: 0,
+          });
+        expect(resDowngrade.status).toBe(400);
+        expect(resDowngrade.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+      }
+
+      // 4) In_Progress with progress = 0 stays In_Progress (200 OK)
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK_IN_PROGRESS_1',
+        status: 'In_Progress',
+        accepted: true,
+        progress: 25,
+        startDate: null,
+        createdAt: new Date('2026-11-23T02:00:00.000Z'),
+        duration: null,
+        deadline: null,
+        assignee: 'BLC-002',
+        supervisor: 'BLC-001',
+        createdBy: 'BLC-002',
+        collaborators: [],
+      });
+      prisma.taskType.findUnique.mockResolvedValueOnce({ typeId: 'DEV' });
+      prisma.task.update.mockImplementationOnce(async ({ data }) => ({
+        ...sampleTaskRow,
+        ...data,
+        collaborators: [],
+      }));
+      mockTabCounts();
+
+      const resInProgressZero = await request(app)
+        .put('/api/v1/tasks/TSK_IN_PROGRESS_1')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Giữ In_Progress ở 0%',
+          type: 'DEV',
+          status: 'In_Progress',
+          progress: 0,
+        });
+      expect(resInProgressZero.status).toBe(200);
+      expect(resInProgressZero.body.data.task.status).toBe('In_Progress');
+      expect(resInProgressZero.body.data.task.progress).toBe(0);
     });
 
     it('returns 400 DEADLINE_TOO_EARLY when updating deadline or duration below baseDate + ceil(duration/8)', async () => {
@@ -1144,6 +1532,7 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       prisma.task.findUnique.mockResolvedValueOnce({
         id: 'TSK202611230900ABC',
         status: 'In_Progress',
+        accepted: true,
         progress: 40,
         startDate: new Date('2026-11-20T00:00:00.000Z'),
         createdAt: new Date('2026-11-20T02:00:00.000Z'),
@@ -1161,6 +1550,7 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
         .send({
           title: 'Sửa duration quá lớn so với deadline',
           type: 'DEV',
+          status: 'In_Progress',
           startDate: '2026-11-20',
           deadline: '2026-11-22', // minDeadline with duration=24 is 2026-11-23
           duration: 24,
@@ -1179,7 +1569,8 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       prisma.task.findUnique.mockResolvedValueOnce({
         id: 'TSK202611230900ABC',
-        status: 'To_Do',
+        status: 'Draft',
+        accepted: false,
         progress: 0,
         startDate: null,
         createdAt: new Date('2026-11-20T02:00:00.000Z'), // VN: 2026-11-20
@@ -1315,7 +1706,8 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
 
       prisma.task.findUnique.mockResolvedValueOnce({
         id: 'TSK202611230900ABC',
-        status: 'To_Do',
+        status: 'Draft',
+        accepted: false,
         progress: 0,
         startDate: null,
         createdAt: new Date('2026-11-23T02:00:00.000Z'),
@@ -1349,7 +1741,8 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
       prisma.task.findUnique.mockResolvedValueOnce({
         id: 'TSK202611230900ABC',
-        status: 'To_Do',
+        status: 'Draft',
+        accepted: false,
         progress: 0,
         startDate: null,
         createdAt: new Date('2026-11-23T02:00:00.000Z'),
@@ -1400,11 +1793,17 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
   });
 
   describe('DELETE /api/v1/tasks/:id', () => {
-    it('allows BoD to delete any task (200) and returns updated meta.counts', async () => {
+    it('allows BoD to delete an In_Progress task (200) and returns updated meta.counts', async () => {
       const token = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
       mockActiveUser({ id: 'BLC-001', role: 'BoD', status: 'Active' });
 
-      prisma.task.findUnique.mockResolvedValueOnce({ id: 'TSK202611230900ABC', createdBy: 'BLC-002' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK202611230900ABC',
+        createdBy: 'BLC-002',
+        status: 'In_Progress',
+        accepted: true,
+        progress: 20,
+      });
       prisma.task.delete.mockResolvedValueOnce({ id: 'TSK202611230900ABC' });
       const expectedCounts = mockTabCounts({
         all: 11,
@@ -1431,7 +1830,13 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
       mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
 
-      prisma.task.findUnique.mockResolvedValueOnce({ id: 'TSK202611230900ABC', createdBy: 'BLC-002' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK202611230900ABC',
+        createdBy: 'BLC-002',
+        status: 'Draft',
+        accepted: false,
+        progress: 0,
+      });
       prisma.task.delete.mockResolvedValueOnce({ id: 'TSK202611230900ABC' });
       const expectedCounts = mockTabCounts({
         all: 3,
@@ -1448,14 +1853,75 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       expect(res.status).toBe(200);
       expect(res.body.data.id).toBe('TSK202611230900ABC');
       expect(res.body.meta).toEqual({ counts: expectedCounts });
-      expect(prisma.task.count.mock.calls[0][0].where).toEqual(buildMineWhere('BLC-002'));
+      expect(prisma.task.count.mock.calls[0][0].where).toEqual(
+        combineWhere(buildVisibleTaskWhere('BLC-002'), buildMineWhere('BLC-002'))
+      );
+    });
+
+    it('returns 404 TASK_NOT_FOUND when an unrelated user (including BoD) tries to delete another user Draft task', async () => {
+      const bodToken = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC-001', role: 'BoD', status: 'Active' });
+
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK_PRIVATE_DRAFT',
+        createdBy: 'BLC-002',
+        assignee: 'BLC-002',
+        supervisor: 'BLC-003',
+        collaborators: [],
+        status: 'Draft',
+        accepted: false,
+        progress: 0,
+      });
+
+      const res = await request(app)
+        .delete('/api/v1/tasks/TSK_PRIVATE_DRAFT')
+        .set('Authorization', `Bearer ${bodToken}`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('TASK_NOT_FOUND');
+      expect(prisma.task.delete).not.toHaveBeenCalled();
+    });
+
+    it('blocks deleting a To_Do (accepted=false) task with 409 TASK_PENDING_APPROVAL even for BoD and creator', async () => {
+      for (const actor of [
+        { id: 'BLC-001', role: 'BoD' },
+        { id: 'BLC-002', role: 'Dev' },
+      ]) {
+        mockActiveUser({ id: actor.id, role: actor.role, status: 'Active' });
+        const token = createToken({ id: actor.id, email: 'u@vietqr.vn', role: actor.role, dept: 'IT' });
+
+        prisma.task.findUnique.mockResolvedValueOnce({
+          id: 'TSK_TODO_PENDING',
+          createdBy: 'BLC-002',
+          assignee: 'BLC-002',
+          supervisor: 'BLC-001',
+          collaborators: [],
+          status: 'To_Do',
+          accepted: false,
+          progress: 0,
+        });
+
+        const res = await request(app)
+          .delete('/api/v1/tasks/TSK_TODO_PENDING')
+          .set('Authorization', `Bearer ${token}`);
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('TASK_PENDING_APPROVAL');
+      }
+      expect(prisma.task.delete).not.toHaveBeenCalled();
     });
 
     it('blocks non-creator Dev from deleting another user task with 403 FORBIDDEN', async () => {
       const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
       mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
 
-      prisma.task.findUnique.mockResolvedValueOnce({ id: 'TSK202611230900ABC', createdBy: 'BLC-001' });
+      prisma.task.findUnique.mockResolvedValueOnce({
+        id: 'TSK202611230900ABC',
+        createdBy: 'BLC-001',
+        status: 'In_Progress',
+        accepted: true,
+        progress: 20,
+      });
 
       const res = await request(app)
         .delete('/api/v1/tasks/TSK202611230900ABC')

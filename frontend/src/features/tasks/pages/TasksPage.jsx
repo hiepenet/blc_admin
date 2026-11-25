@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { MemoryRouter, useInRouterContext, useSearchParams } from 'react-router-dom';
 import {
   Search,
   RefreshCw,
@@ -7,6 +8,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Loader2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../../app/AuthContext.jsx';
@@ -28,12 +30,30 @@ const DEFAULT_COUNTS = {
   completed: 0,
 };
 
-export default function TasksPage() {
+const VALID_TASK_TABS = ['all', 'urgentDue', 'inProgress', 'pending', 'completed'];
+
+function parseTaskSearchParams(searchParams) {
+  const rawTab = searchParams.get('tab');
+  const activeTab = VALID_TASK_TABS.includes(rawTab) ? rawTab : 'all';
+  const rawType = (searchParams.get('type') || '').trim();
+  const typeFilter = rawType && rawType.toLowerCase() !== 'all' ? rawType : '';
+  const rawPriority = searchParams.get('priorityGroup');
+  const priorityGroup = rawPriority === 'high' ? 'high' : 'all';
+  const rawMine = searchParams.get('mine');
+  const onlyMine = rawMine === 'true' || rawMine === '1';
+  return { activeTab, typeFilter, priorityGroup, onlyMine };
+}
+
+function TasksPageContent() {
   const { user: currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialParams = parseTaskSearchParams(searchParams);
 
   // Query state
-  const [activeTab, setActiveTab] = useState('all');
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [activeTab, setActiveTab] = useState(initialParams.activeTab);
+  const [typeFilter, setTypeFilter] = useState(initialParams.typeFilter);
+  const [priorityGroup, setPriorityGroup] = useState(initialParams.priorityGroup);
+  const [onlyMine, setOnlyMine] = useState(initialParams.onlyMine);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -41,6 +61,17 @@ export default function TasksPage() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState('desc');
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Sync state when URL query params change externally
+  useEffect(() => {
+    const parsed = parseTaskSearchParams(searchParams);
+    setActiveTab((prev) => (prev !== parsed.activeTab ? parsed.activeTab : prev));
+    setTypeFilter((prev) => (prev !== parsed.typeFilter ? parsed.typeFilter : prev));
+    setPriorityGroup((prev) =>
+      prev !== parsed.priorityGroup ? parsed.priorityGroup : prev
+    );
+    setOnlyMine((prev) => (prev !== parsed.onlyMine ? parsed.onlyMine : prev));
+  }, [searchParams]);
 
   // Server data state
   const [tasks, setTasks] = useState([]);
@@ -126,6 +157,12 @@ export default function TasksPage() {
     if (debouncedSearch) {
       params.search = debouncedSearch;
     }
+    if (typeFilter) {
+      params.type = typeFilter;
+    }
+    if (priorityGroup === 'high') {
+      params.priorityGroup = 'high';
+    }
 
     getTasksApi(params)
       .then((result) => {
@@ -153,7 +190,18 @@ export default function TasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, onlyMine, debouncedSearch, page, limit, sortBy, sortOrder, refreshKey]);
+  }, [
+    activeTab,
+    typeFilter,
+    priorityGroup,
+    onlyMine,
+    debouncedSearch,
+    page,
+    limit,
+    sortBy,
+    sortOrder,
+    refreshKey,
+  ]);
 
   // Close delete confirm modal on ESC
   useEffect(() => {
@@ -177,14 +225,64 @@ export default function TasksPage() {
     }
   }, [optionsError, loadDropdownOptions]);
 
+  const syncUrlParams = useCallback(
+    (nextTab, nextType, nextPriority, nextMine) => {
+      const next = new URLSearchParams(searchParams);
+      if (nextTab && nextTab !== 'all') {
+        next.set('tab', nextTab);
+      } else {
+        next.delete('tab');
+      }
+      if (nextType) {
+        next.set('type', nextType);
+      } else {
+        next.delete('type');
+      }
+      if (nextPriority === 'high') {
+        next.set('priorityGroup', 'high');
+      } else {
+        next.delete('priorityGroup');
+      }
+      if (nextMine) {
+        next.set('mine', 'true');
+      } else {
+        next.delete('mine');
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
   const handleTabChange = (tabKey) => {
     setActiveTab(tabKey);
     setPage(1);
+    syncUrlParams(tabKey, typeFilter, priorityGroup, onlyMine);
   };
 
   const handleToggleOnlyMine = (event) => {
-    setOnlyMine(event.target.checked);
+    const nextMine = event.target.checked;
+    setOnlyMine(nextMine);
     setPage(1);
+    syncUrlParams(activeTab, typeFilter, priorityGroup, nextMine);
+  };
+
+  const handleClearTypeFilter = () => {
+    setTypeFilter('');
+    setPage(1);
+    syncUrlParams(activeTab, '', priorityGroup, onlyMine);
+  };
+
+  const handleClearPriorityGroup = () => {
+    setPriorityGroup('all');
+    setPage(1);
+    syncUrlParams(activeTab, typeFilter, 'all', onlyMine);
+  };
+
+  const handleClearDrilldownFilters = () => {
+    setTypeFilter('');
+    setPriorityGroup('all');
+    setPage(1);
+    syncUrlParams(activeTab, '', 'all', onlyMine);
   };
 
   const handleSort = (columnKey) => {
@@ -264,6 +362,10 @@ export default function TasksPage() {
   };
 
   const counts = meta.counts || DEFAULT_COUNTS;
+  const hasActiveDrilldownFilter = Boolean(typeFilter || priorityGroup === 'high');
+  const matchedTypeName = typeFilter
+    ? taskTypes.find((t) => String(t.typeId) === String(typeFilter))?.typeName || typeFilter
+    : '';
 
   return (
     <div className="w-full max-w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
@@ -393,6 +495,46 @@ export default function TasksPage() {
         </label>
       </div>
 
+      {/* Active Drill-Down Filter Bar */}
+      {hasActiveDrilldownFilter && (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <span className="text-xs font-medium text-slate-500">Đang lọc:</span>
+          {typeFilter && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
+              <span>{`Hạng mục: ${matchedTypeName}`}</span>
+              <button
+                type="button"
+                onClick={handleClearTypeFilter}
+                aria-label="Bỏ lọc hạng mục"
+                className="hover:text-blue-900 cursor-pointer"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {priorityGroup === 'high' && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
+              <span>Độ ưu tiên cao (Cao &amp; Khẩn cấp)</span>
+              <button
+                type="button"
+                onClick={handleClearPriorityGroup}
+                aria-label="Bỏ lọc độ ưu tiên cao"
+                className="hover:text-amber-900 cursor-pointer"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleClearDrilldownFilters}
+            className="text-xs font-semibold text-red-600 hover:text-red-700 hover:underline px-1.5 py-1 cursor-pointer"
+          >
+            Xóa bộ lọc
+          </button>
+        </div>
+      )}
+
       {/* Tasks Table */}
       <TasksTable
         tasks={tasks}
@@ -502,4 +644,16 @@ export default function TasksPage() {
       )}
     </div>
   );
+}
+
+export default function TasksPage(props) {
+  const inRouter = useInRouterContext();
+  if (!inRouter) {
+    return (
+      <MemoryRouter>
+        <TasksPageContent {...props} />
+      </MemoryRouter>
+    );
+  }
+  return <TasksPageContent {...props} />;
 }

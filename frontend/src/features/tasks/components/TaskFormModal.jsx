@@ -17,7 +17,6 @@ import { buildTaskFormSchema, buildMinDeadlineErrorMessage } from '../schemas/ta
 import { getTaskByIdApi, createTaskApi, updateTaskApi } from '../api/tasksApi.js';
 import {
   TASK_PRIORITY_OPTIONS,
-  TASK_STATUS_OPTIONS,
   getTodayVNYmd,
   toDateInputValue,
   toVNDateYmd,
@@ -28,6 +27,8 @@ import {
   getStatusForProgress,
   getProgressForStatus,
   isUserRelatedToTask,
+  isPendingApprovalTask,
+  getAvailableTaskStatusOptions,
 } from '../constants/taskOptions.js';
 import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 import { MultiSearchableSelect } from '../../../components/ui/MultiSearchableSelect.jsx';
@@ -75,9 +76,10 @@ export function TaskFormModal({
   const isCompletedLocked =
     isEdit &&
     Boolean(loadedTask && (loadedTask.status === 'Completed' || Number(loadedTask.progress) >= 100));
+  const isPendingApprovalLocked = isEdit && isPendingApprovalTask(loadedTask);
   const hasEditPermission =
     !isEdit || !loadedTask || isUserRelatedToTask(loadedTask, currentUser);
-  const isReadOnly = isCompletedLocked || !hasEditPermission;
+  const isReadOnly = isCompletedLocked || isPendingApprovalLocked || !hasEditPermission;
 
   const loadedTaskRef = useRef(null);
   const scheduleTouchedRef = useRef(false);
@@ -249,6 +251,12 @@ export function TaskFormModal({
 
   const currentStatus = watch('status');
   const currentProgress = Number(watch('progress') ?? 0);
+  const availableStatusOptions = getAvailableTaskStatusOptions({
+    isEdit,
+    currentStatus: loadedTask?.status || currentStatus,
+    isReadOnly,
+  });
+  const isPreApprovalStage = !isEdit || loadedTask?.status === 'Draft';
   const watchedStartDate = watch('startDate');
   const watchedDuration = watch('duration');
 
@@ -295,7 +303,7 @@ export function TaskFormModal({
   };
 
   const handleProgressChange = (event) => {
-    if (isReadOnly) return;
+    if (isReadOnly || isPreApprovalStage) return;
     const nextProgress = Number(event.target.value);
     const syncedStatus = getStatusForProgress(nextProgress, currentStatus);
     setValue('progress', nextProgress, { shouldValidate: true, shouldDirty: true });
@@ -449,6 +457,12 @@ export function TaskFormModal({
                     Đã hoàn thành · Đã khóa
                   </span>
                 )}
+                {isPendingApprovalLocked && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold">
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    Đang chờ phê duyệt · Chỉ xem
+                  </span>
+                )}
               </div>
 
               {isEdit && loadedTask ? (
@@ -522,6 +536,19 @@ export function TaskFormModal({
                     Công việc này đã hoàn thành (100%) và đã bị khóa. Bạn chỉ có thể xem thông tin
                     (có thể bấm <strong>Phóng to</strong> để đọc mô tả dài), không thể chỉnh sửa
                     hoặc xóa.
+                  </span>
+                </div>
+              )}
+
+              {isPendingApprovalLocked && (
+                <div
+                  role="status"
+                  className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-amber-800 text-sm"
+                >
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+                  <span>
+                    Công việc này đang ở trạng thái To Do (Chờ phê duyệt). Tất cả chỉ có quyền xem
+                    cho đến khi được BoD hoặc Người giám sát phê duyệt sang In Progress.
                   </span>
                 </div>
               )}
@@ -872,7 +899,7 @@ export function TaskFormModal({
                         onChange={handleStatusChange}
                         className={inputClass(Boolean(errors.status))}
                       >
-                        {TASK_STATUS_OPTIONS.map((opt) => (
+                        {availableStatusOptions.map((opt) => (
                           <option key={opt.value} value={opt.value}>
                             {opt.label}
                           </option>
@@ -931,10 +958,10 @@ export function TaskFormModal({
                           min="0"
                           max="100"
                           step="1"
-                          disabled={isReadOnly}
+                          disabled={isReadOnly || isPreApprovalStage}
                           value={currentProgress}
                           onChange={handleProgressChange}
-                          className={`task-progress-range absolute inset-0 w-full h-full cursor-pointer ${
+                          className={`task-progress-range absolute inset-0 w-full h-full cursor-pointer disabled:cursor-not-allowed ${
                             currentProgress >= 100 ? 'is-complete' : ''
                           }`}
                         />
@@ -966,6 +993,11 @@ export function TaskFormModal({
                           100%
                         </span>
                       </div>
+                      {!isReadOnly && isPreApprovalStage && (
+                        <p className="mt-1.5 text-[11px] text-slate-500">
+                          Tiến độ sẽ mở khóa sau khi công việc được phê duyệt
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -979,7 +1011,9 @@ export function TaskFormModal({
                   <p className="text-xs italic text-slate-500">
                     {isCompletedLocked
                       ? '* Công việc đã hoàn thành và bị khóa — bạn chỉ có quyền xem.'
-                      : '* Bạn chỉ có quyền xem công việc này.'}
+                      : isPendingApprovalLocked
+                        ? '* Công việc đang chờ phê duyệt — tất cả chỉ có quyền xem.'
+                        : '* Bạn chỉ có quyền xem công việc này.'}
                   </p>
                 )}
               </div>

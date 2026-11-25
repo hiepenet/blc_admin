@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { MemoryRouter, useInRouterContext, useSearchParams } from 'react-router-dom';
 import {
   Search,
   RefreshCw,
@@ -71,13 +72,28 @@ const SYSTEM_ICON_MAP = {
   web: Globe,
 };
 
-export default function IssuesPage() {
+const VALID_ISSUE_STATUS_GROUPS = ['all', 'open', 'inProgress', 'unresolved', 'resolved'];
+const VALID_ISSUE_SYSTEM_GROUPS = ['all', 'core', 'eInvoice', 'attendance', 'mobileApp', 'web'];
+
+function parseIssueSearchParams(searchParams) {
+  const rawStatus = searchParams.get('statusGroup');
+  const statusGroup = VALID_ISSUE_STATUS_GROUPS.includes(rawStatus) ? rawStatus : 'all';
+  const rawSystem = searchParams.get('systemGroup');
+  const systemGroup = VALID_ISSUE_SYSTEM_GROUPS.includes(rawSystem) ? rawSystem : 'all';
+  const rawMine = searchParams.get('mine');
+  const onlyMine = rawMine === 'true' || rawMine === '1';
+  return { statusGroup, systemGroup, onlyMine };
+}
+
+function IssuesPageContent() {
   const { user: currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialParams = parseIssueSearchParams(searchParams);
 
   // Query state
-  const [statusGroup, setStatusGroup] = useState('all');
-  const [systemGroup, setSystemGroup] = useState('all');
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [statusGroup, setStatusGroup] = useState(initialParams.statusGroup);
+  const [systemGroup, setSystemGroup] = useState(initialParams.systemGroup);
+  const [onlyMine, setOnlyMine] = useState(initialParams.onlyMine);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -85,6 +101,14 @@ export default function IssuesPage() {
   const [sortBy, setSortBy] = useState('reportedAt');
   const [sortOrder, setSortOrder] = useState('desc');
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Sync state when URL query params change externally (e.g. clicking a notification link)
+  useEffect(() => {
+    const parsed = parseIssueSearchParams(searchParams);
+    setStatusGroup((prev) => (prev !== parsed.statusGroup ? parsed.statusGroup : prev));
+    setSystemGroup((prev) => (prev !== parsed.systemGroup ? parsed.systemGroup : prev));
+    setOnlyMine((prev) => (prev !== parsed.onlyMine ? parsed.onlyMine : prev));
+  }, [searchParams]);
 
   // Server data state
   const [issues, setIssues] = useState([]);
@@ -224,25 +248,55 @@ export default function IssuesPage() {
     }
   }, [optionsError, loadDropdownOptions]);
 
+  const syncUrlParams = useCallback(
+    (nextStatus, nextSystem, nextMine) => {
+      const next = new URLSearchParams(searchParams);
+      if (nextStatus && nextStatus !== 'all') {
+        next.set('statusGroup', nextStatus);
+      } else {
+        next.delete('statusGroup');
+      }
+      if (nextSystem && nextSystem !== 'all') {
+        next.set('systemGroup', nextSystem);
+      } else {
+        next.delete('systemGroup');
+      }
+      if (nextMine) {
+        next.set('mine', 'true');
+      } else {
+        next.delete('mine');
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
+
   const handleToggleStatusCard = (key) => {
-    setStatusGroup((prev) => (prev === key ? 'all' : key));
+    const nextStatus = statusGroup === key ? 'all' : key;
+    setStatusGroup(nextStatus);
     setPage(1);
+    syncUrlParams(nextStatus, systemGroup, onlyMine);
   };
 
   const handleToggleSystemCard = (key) => {
-    setSystemGroup((prev) => (prev === key ? 'all' : key));
+    const nextSystem = systemGroup === key ? 'all' : key;
+    setSystemGroup(nextSystem);
     setPage(1);
+    syncUrlParams(statusGroup, nextSystem, onlyMine);
   };
 
   const handleClearFilters = () => {
     setStatusGroup('all');
     setSystemGroup('all');
     setPage(1);
+    syncUrlParams('all', 'all', onlyMine);
   };
 
   const handleToggleOnlyMine = (event) => {
-    setOnlyMine(event.target.checked);
+    const nextMine = event.target.checked;
+    setOnlyMine(nextMine);
     setPage(1);
+    syncUrlParams(statusGroup, systemGroup, nextMine);
   };
 
   const handleSort = (columnKey) => {
@@ -323,9 +377,10 @@ export default function IssuesPage() {
 
   const statusCounts = meta.statusCounts || DEFAULT_STATUS_COUNTS;
   const monthlySystemCounts = meta.monthlySystemCounts || DEFAULT_MONTHLY_SYSTEM_COUNTS;
+  const isUnresolvedFilter = statusGroup === 'unresolved';
   const activeStatusCard = ISSUE_KPI_CARDS.find((c) => c.key === statusGroup) || null;
   const activeSystemCard = ISSUE_SYSTEM_CARDS.find((c) => c.key === systemGroup) || null;
-  const hasActiveFilter = Boolean(activeStatusCard || activeSystemCard);
+  const hasActiveFilter = Boolean(isUnresolvedFilter || activeStatusCard || activeSystemCard);
 
   return (
     <div className="w-full max-w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
@@ -403,7 +458,9 @@ export default function IssuesPage() {
       {/* Row 1: 3 Clickable Status KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {ISSUE_KPI_CARDS.map((card) => {
-          const isActive = statusGroup === card.key;
+          const isActive =
+            statusGroup === card.key ||
+            (isUnresolvedFilter && (card.key === 'open' || card.key === 'inProgress'));
           const style = KPI_STYLE_MAP[card.theme];
           const IconComponent = style.icon;
           const count = statusCounts[card.countKey] ?? 0;
@@ -488,6 +545,19 @@ export default function IssuesPage() {
           {hasActiveFilter ? (
             <>
               <span className="text-xs font-medium text-slate-500">Đang lọc:</span>
+              {isUnresolvedFilter && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-semibold">
+                  <span>Lỗi chưa xử lý (Open &amp; In Progress)</span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatusCard('unresolved')}
+                    aria-label="Bỏ lọc Lỗi chưa xử lý"
+                    className="hover:text-red-900 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </span>
+              )}
               {activeStatusCard && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
                   <span>{activeStatusCard.label}</span>
@@ -660,4 +730,16 @@ export default function IssuesPage() {
       )}
     </div>
   );
+}
+
+export default function IssuesPage(props) {
+  const inRouter = useInRouterContext();
+  if (!inRouter) {
+    return (
+      <MemoryRouter>
+        <IssuesPageContent {...props} />
+      </MemoryRouter>
+    );
+  }
+  return <IssuesPageContent {...props} />;
 }

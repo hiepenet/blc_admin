@@ -42,20 +42,52 @@
   color: #ffffff !important;
 }
 
+[data-sonner-toast] [data-close-button],
 [data-sonner-toast][data-type="success"] [data-close-button],
 [data-sonner-toast][data-type="error"] [data-close-button],
 [data-sonner-toast][data-type="warning"] [data-close-button],
 [data-sonner-toast][data-type="info"] [data-close-button] {
-  background-color: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.35) !important;
-  color: #ffffff !important;
+  width: 22px !important;
+  height: 22px !important;
+  background-color: #ffffff !important;
+  border: 2px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25) !important;
+  opacity: 1 !important;
 }
 
+[data-sonner-toast][data-type="success"] [data-close-button] {
+  border-color: #15803d !important;
+}
+
+[data-sonner-toast][data-type="error"] [data-close-button] {
+  border-color: #b91c1c !important;
+}
+
+[data-sonner-toast][data-type="warning"] [data-close-button] {
+  border-color: #b45309 !important;
+}
+
+[data-sonner-toast][data-type="info"] [data-close-button] {
+  border-color: #1d4ed8 !important;
+}
+
+[data-sonner-toast] [data-close-button] svg {
+  color: inherit !important;
+  stroke: currentColor !important;
+  stroke-width: 2.5px !important;
+  width: 13px !important;
+  height: 13px !important;
+}
+
+[data-sonner-toast] [data-close-button]:hover,
 [data-sonner-toast][data-type="success"] [data-close-button]:hover,
 [data-sonner-toast][data-type="error"] [data-close-button]:hover,
 [data-sonner-toast][data-type="warning"] [data-close-button]:hover,
 [data-sonner-toast][data-type="info"] [data-close-button]:hover {
-  background-color: rgba(255, 255, 255, 0.32) !important;
+  background-color: #dc2626 !important;
+  border-color: #991b1b !important;
+  color: #ffffff !important;
 }
 
 /* Task Rich Text Editor (TipTap) Typography */

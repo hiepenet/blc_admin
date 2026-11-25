@@ -71,6 +71,8 @@ export function buildStatusGroupWhere(statusGroup) {
       return { status: 'Open' };
     case 'inProgress':
       return { status: { in: ['In_Progress', 'Review'] } };
+    case 'unresolved':
+      return { status: { in: ['Open', 'In_Progress', 'Review'] } };
     case 'resolved':
       return { status: { in: ['Fix', 'Closed'] } };
     case 'all':

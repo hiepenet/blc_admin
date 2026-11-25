@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import IssuesPage from './IssuesPage.jsx';
 import { useAuth } from '../../../app/AuthContext.jsx';
@@ -449,5 +450,41 @@ describe('IssuesPage', () => {
     // Instant KPI sync after delete: Open 5 -> 4, Web 4 -> 3
     expect(screen.getByRole('button', { name: /CHỜ XỬ LÝ \(OPEN\).*4/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /WEB.*3/i })).toBeInTheDocument();
+  });
+
+  it('initializes from URL /issues?statusGroup=unresolved&mine=true, highlights Open & In Progress cards, displays unresolved filter chip, and clears back to all', async () => {
+    render(
+      <MemoryRouter initialEntries={['/issues?statusGroup=unresolved&mine=true']}>
+        <IssuesPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(getIssuesApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusGroup: 'unresolved',
+          mine: true,
+          page: 1,
+        })
+      );
+    });
+
+    expect(screen.getByText(/Lỗi chưa xử lý/i)).toBeInTheDocument();
+    const openCard = screen.getByRole('button', { name: /CHỜ XỬ LÝ \(OPEN\)/i });
+    const inProgressCard = screen.getByRole('button', { name: /ĐANG XỬ LÝ \(IN PROGRESS\)/i });
+    expect(openCard).toHaveAttribute('aria-pressed', 'true');
+    expect(inProgressCard).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/i }));
+
+    await waitFor(() => {
+      expect(getIssuesApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          statusGroup: 'all',
+          systemGroup: 'all',
+          page: 1,
+        })
+      );
+    });
   });
 });

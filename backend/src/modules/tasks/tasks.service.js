@@ -8,16 +8,38 @@ const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
 export const sanitizeTaskDescription = sanitizeRichDescription;
 
+export function extractActorId(actor) {
+  const raw = typeof actor === 'string' ? actor : actor?.id;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function isDraftVisibleToActor(task, actor) {
+  if (!task) return false;
+  if (task.status !== 'Draft') return true;
+  const actorId = extractActorId(actor);
+  if (!actorId) return false;
+  const matches = (val) => typeof val === 'string' && val.trim() === actorId;
+  return (
+    matches(task.createdBy) ||
+    matches(task.assignee) ||
+    matches(task.supervisor) ||
+    (Array.isArray(task.collaborators) && task.collaborators.some((c) => matches(c)))
+  );
+}
+
 export function isTaskRelatedUser(task, actor) {
   if (!task || !actor) return false;
   if (actor.role === 'BoD') return true;
-  const actorId = typeof actor === 'string' ? actor : actor.id;
+  const actorId = extractActorId(actor);
   if (!actorId) return false;
+  const matches = (val) => typeof val === 'string' && val.trim() === actorId;
   return (
-    task.assignee === actorId ||
-    task.supervisor === actorId ||
-    task.createdBy === actorId ||
-    (Array.isArray(task.collaborators) && task.collaborators.includes(actorId))
+    matches(task.assignee) ||
+    matches(task.supervisor) ||
+    matches(task.createdBy) ||
+    (Array.isArray(task.collaborators) && task.collaborators.some((c) => matches(c)))
   );
 }
 
@@ -120,9 +142,9 @@ export function normalizeStatusAndProgress(status, progress, existing = null) {
     if (status === 'In_Progress') {
       const existingProgress = existing?.progress;
       const resolvedProgress =
-        typeof existingProgress === 'number' && existingProgress >= 1 && existingProgress <= 99
+        typeof existingProgress === 'number' && existingProgress >= 0 && existingProgress <= 99
           ? existingProgress
-          : 10;
+          : 0;
       return { status: 'In_Progress', progress: resolvedProgress };
     }
     if (status === 'Draft') {
@@ -139,6 +161,9 @@ export function normalizeStatusAndProgress(status, progress, existing = null) {
   }
   if (status === 'Draft') {
     return { status: 'Draft', progress: 0 };
+  }
+  if (status === 'In_Progress') {
+    return { status: 'In_Progress', progress: 0 };
   }
   if (status === 'Completed' && existing?.status !== 'Completed') {
     return { status: 'Completed', progress: 100 };
@@ -232,6 +257,26 @@ export function combineWhere(...clauses) {
   return { AND: active };
 }
 
+export function buildVisibleTaskWhere(actor) {
+  const actorId = extractActorId(actor);
+  if (!actorId) {
+    return { status: { not: 'Draft' } };
+  }
+  return {
+    OR: [
+      { status: { not: 'Draft' } },
+      combineWhere({ status: 'Draft' }, buildMineWhere(actorId)),
+    ],
+  };
+}
+
+export function buildPriorityGroupWhere(priorityGroup) {
+  if (priorityGroup === 'high') {
+    return { priority: { in: ['High', 'Urgent'] } };
+  }
+  return {};
+}
+
 export async function computeTaskCounts(baseWhere = {}, urgentDueWhere = buildUrgentDueWhere()) {
   const normalizedBase = combineWhere(baseWhere);
   const [all, urgentDue, inProgress, pending, completed] = await Promise.all([
@@ -256,6 +301,8 @@ export async function computeTaskCounts(baseWhere = {}, urgentDueWhere = buildUr
 export async function listTasks(
   {
     tab = 'all',
+    type,
+    priorityGroup = 'all',
     search,
     page = 1,
     limit = 10,
@@ -263,10 +310,15 @@ export async function listTasks(
     sortOrder = 'desc',
     mine = false,
   } = {},
-  actorId = null
+  actor = null
 ) {
+  const actorId = extractActorId(actor);
   const urgentDueWhere = buildUrgentDueWhere();
+  const visibleWhere = buildVisibleTaskWhere(actorId);
   const mineWhere = mine && actorId ? buildMineWhere(actorId) : {};
+  const typeWhere = type ? { type } : {};
+  const priorityGroupWhere = buildPriorityGroupWhere(priorityGroup);
+  const baseWhere = combineWhere(visibleWhere, mineWhere, typeWhere, priorityGroupWhere);
   const tabWhere = buildTabWhere(tab, urgentDueWhere);
 
   const searchWhere = search
@@ -279,7 +331,7 @@ export async function listTasks(
       }
     : null;
 
-  const combinedWhere = combineWhere(mineWhere, tabWhere, searchWhere);
+  const combinedWhere = combineWhere(baseWhere, tabWhere, searchWhere);
 
   const skip = (page - 1) * limit;
   const orderBy = { [sortBy]: sortOrder };
@@ -293,7 +345,7 @@ export async function listTasks(
       include: TASK_INCLUDE,
     }),
     prisma.task.count({ where: combinedWhere }),
-    computeTaskCounts(mineWhere, urgentDueWhere),
+    computeTaskCounts(baseWhere, urgentDueWhere),
   ]);
 
   const items = await enrichCollaborators(rows);
@@ -352,13 +404,13 @@ export async function validateTaskReferences({ type, assignee, supervisor, colla
   }
 }
 
-export async function getTaskById(id) {
+export async function getTaskById(id, actor = null) {
   const task = await prisma.task.findUnique({
     where: { id },
     include: TASK_INCLUDE,
   });
 
-  if (!task) {
+  if (!task || (task.status === 'Draft' && !isDraftVisibleToActor(task, actor))) {
     throw new AppError('Không tìm thấy công việc', 404, 'TASK_NOT_FOUND');
   }
 
@@ -367,6 +419,17 @@ export async function getTaskById(id) {
 }
 
 export async function createTask(actorId, payload, { mine = false } = {}) {
+  if (
+    (payload.status && payload.status !== 'Draft' && payload.status !== 'To_Do') ||
+    (payload.progress !== undefined && payload.progress !== null && Number(payload.progress) > 0)
+  ) {
+    throw new AppError(
+      'Công việc mới chỉ có thể lưu Bản nháp (Draft) hoặc gửi Chờ phê duyệt (To Do) với tiến độ 0%',
+      400,
+      'INVALID_STATUS_TRANSITION'
+    );
+  }
+
   const todayYmd = getTodayVNYmd();
   const effectiveDuration = payload.duration ?? 0;
   const minDeadlineYmd = computeMinDeadlineYmd(todayYmd, effectiveDuration);
@@ -410,7 +473,9 @@ export async function createTask(actorId, payload, { mine = false } = {}) {
   });
 
   const [enriched] = await enrichCollaborators([created]);
-  const counts = await computeTaskCounts(mine && actorId ? buildMineWhere(actorId) : {});
+  const counts = await computeTaskCounts(
+    combineWhere(buildVisibleTaskWhere(actorId), mine && actorId ? buildMineWhere(actorId) : {})
+  );
 
   return {
     task: enriched,
@@ -424,6 +489,7 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
     select: {
       id: true,
       status: true,
+      accepted: true,
       progress: true,
       startDate: true,
       createdAt: true,
@@ -436,7 +502,7 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
     },
   });
 
-  if (!existing) {
+  if (!existing || (existing.status === 'Draft' && !isDraftVisibleToActor(existing, actor))) {
     throw new AppError('Không tìm thấy công việc', 404, 'TASK_NOT_FOUND');
   }
 
@@ -448,6 +514,14 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
     );
   }
 
+  if (existing.status === 'To_Do' && !existing.accepted) {
+    throw new AppError(
+      'Công việc đang chờ phê duyệt, tất cả chỉ có quyền xem',
+      409,
+      'TASK_PENDING_APPROVAL'
+    );
+  }
+
   if (!isTaskRelatedUser(existing, actor)) {
     throw new AppError(
       'Chỉ người liên quan hoặc BoD mới có quyền cập nhật công việc này',
@@ -456,7 +530,28 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
     );
   }
 
-  const actorId = typeof actor === 'string' ? actor : actor?.id || null;
+  if (existing.status === 'Draft') {
+    if (
+      (payload.status && payload.status !== 'Draft' && payload.status !== 'To_Do') ||
+      (payload.progress !== undefined && payload.progress !== null && Number(payload.progress) > 0)
+    ) {
+      throw new AppError(
+        'Bản nháp chỉ có thể lưu Nháp (Draft) hoặc chuyển sang Chờ phê duyệt (To Do) với tiến độ 0%',
+        400,
+        'INVALID_STATUS_TRANSITION'
+      );
+    }
+  } else if (existing.status === 'In_Progress') {
+    if (payload.status === 'Draft' || payload.status === 'To_Do') {
+      throw new AppError(
+        'Công việc đang thực hiện không thể hạ ngược về Bản nháp hoặc Chờ phê duyệt',
+        400,
+        'INVALID_STATUS_TRANSITION'
+      );
+    }
+  }
+
+  const actorId = extractActorId(actor);
 
   const existingStartYmd = toVNDateYmd(existing.startDate);
   const existingDeadlineYmd = toVNDateYmd(existing.deadline);
@@ -517,7 +612,9 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
   });
 
   const [enriched] = await enrichCollaborators([updated]);
-  const counts = await computeTaskCounts(mine && actorId ? buildMineWhere(actorId) : {});
+  const counts = await computeTaskCounts(
+    combineWhere(buildVisibleTaskWhere(actorId), mine && actorId ? buildMineWhere(actorId) : {})
+  );
 
   return {
     task: enriched,
@@ -528,10 +625,19 @@ export async function updateTask(id, payload, actor, { mine = false } = {}) {
 export async function deleteTask(id, actor, { mine = false } = {}) {
   const task = await prisma.task.findUnique({
     where: { id },
-    select: { id: true, createdBy: true, status: true, progress: true },
+    select: {
+      id: true,
+      createdBy: true,
+      assignee: true,
+      supervisor: true,
+      collaborators: true,
+      status: true,
+      accepted: true,
+      progress: true,
+    },
   });
 
-  if (!task) {
+  if (!task || (task.status === 'Draft' && !isDraftVisibleToActor(task, actor))) {
     throw new AppError('Không tìm thấy công việc', 404, 'TASK_NOT_FOUND');
   }
 
@@ -540,6 +646,14 @@ export async function deleteTask(id, actor, { mine = false } = {}) {
       'Công việc đã hoàn thành và bị khóa, không thể xóa',
       409,
       'TASK_LOCKED'
+    );
+  }
+
+  if (task.status === 'To_Do' && !task.accepted) {
+    throw new AppError(
+      'Công việc đang chờ phê duyệt, tất cả chỉ có quyền xem',
+      409,
+      'TASK_PENDING_APPROVAL'
     );
   }
 
@@ -553,7 +667,12 @@ export async function deleteTask(id, actor, { mine = false } = {}) {
 
   await prisma.task.delete({ where: { id } });
 
-  const counts = await computeTaskCounts(mine && actor?.id ? buildMineWhere(actor.id) : {});
+  const counts = await computeTaskCounts(
+    combineWhere(
+      buildVisibleTaskWhere(actor?.id),
+      mine && actor?.id ? buildMineWhere(actor.id) : {}
+    )
+  );
 
   return {
     message: 'Xóa công việc thành công',
