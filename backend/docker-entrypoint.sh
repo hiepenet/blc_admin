@@ -2,7 +2,6 @@
 set -e
 
 echo "==> Ensuring PostgreSQL sequence exists..."
-# In case init.sql didn't run or sequence is missing
 node -e "
 import('@prisma/client').then(async ({ PrismaClient }) => {
   const p = new PrismaClient();
@@ -18,6 +17,9 @@ import('@prisma/client').then(async ({ PrismaClient }) => {
 
 echo "==> Applying database schema with Prisma..."
 npx prisma db push --skip-generate
+
+echo "==> Running idempotent bootstrap seed (BLC-001 & TaskTypes)..."
+node prisma/seed.js
 
 echo "==> Starting backend server..."
 exec "$@"
