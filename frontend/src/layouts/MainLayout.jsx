@@ -10,6 +10,7 @@ import {
   ChevronRight,
   LogOut,
   Trophy,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
@@ -18,6 +19,7 @@ import { NotificationBellDropdown } from '../features/dashboard/components/Notif
 import { HeaderQuickCreateMenu } from './HeaderQuickCreateMenu.jsx';
 import { getRoleLabel } from '../features/users/constants/userOptions.js';
 import { isTopWorkloadBoDUser } from '../features/tasks/constants/taskOptions.js';
+import { canAccessCustomersPage } from '../features/customers/constants/customerOptions.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
 const VN_WEEKDAYS = [
@@ -43,6 +45,7 @@ function getPageTitleForPath(pathname = '/') {
   if (pathname.startsWith('/tasks')) return 'Danh sách công việc';
   if (pathname.startsWith('/issues')) return 'Báo cáo lỗi & Sự cố';
   if (pathname.startsWith('/off-requests')) return 'Yêu cầu - Đề nghị';
+  if (pathname.startsWith('/customers')) return 'Quản lý Khách hàng';
   if (pathname.startsWith('/users')) return 'Quản lý Nhân viên';
   if (pathname.startsWith('/productivity')) return 'Bảng xếp hạng Năng suất';
   return 'Tổng quan Dashboard';
@@ -92,24 +95,31 @@ export function MainLayout() {
             Báo cáo lỗi &amp; Sự cố
           </NavLink>
 
-          <NavLink to="/off-requests" className={navLinkClass}>
-            <CalendarDays className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Yêu cầu - Đề nghị
-          </NavLink>
+          {isTopWorkloadBoDUser(user) && (
+            <NavLink to="/productivity" className={navLinkClass}>
+              <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
+              Năng suất
+            </NavLink>
+          )}
+
+          {canAccessCustomersPage(user) && (
+            <NavLink to="/customers" className={navLinkClass}>
+              <Building2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+              Khách hàng
+            </NavLink>
+          )}
 
           {isBoD && (
             <NavLink to="/users" className={navLinkClass}>
               <Users className="w-5 h-5 shrink-0" />
-              Quản lý Nhân viên
+              Nhân viên
             </NavLink>
           )}
-
-          {isTopWorkloadBoDUser(user) && (
-            <NavLink to="/productivity" className={navLinkClass}>
-              <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Bảng xếp hạng Năng suất
-            </NavLink>
-          )}
+          
+          <NavLink to="/off-requests" className={navLinkClass}>
+            <CalendarDays className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Yêu cầu - Đề nghị
+          </NavLink>
         </nav>
 
         {/* User Card in Sidebar Bottom */}

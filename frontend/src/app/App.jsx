@@ -16,6 +16,7 @@ import IssuesPage from '../features/issues/pages/IssuesPage.jsx';
 import OffRequestsPage from '../features/offRequests/pages/OffRequestsPage.jsx';
 import UsersPage from '../features/users/pages/UsersPage.jsx';
 import ProductivityPage from '../features/productivity/pages/ProductivityPage.jsx';
+import CustomersPage from '../features/customers/pages/CustomersPage.jsx';
 
 configureToastDurations();
 
@@ -51,6 +52,16 @@ export default function App() {
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/issues" element={<IssuesPage />} />
               <Route path="/off-requests" element={<OffRequestsPage />} />
+              <Route
+                element={
+                  <RoleProtectedRoute
+                    allowedRoles={['BoD', 'Sale', 'Finance']}
+                    allowedDepts={['Sale', 'Finance']}
+                  />
+                }
+              >
+                <Route path="/customers" element={<CustomersPage />} />
+              </Route>
               <Route element={<RoleProtectedRoute allowedRoles={['BoD']} />}>
                 <Route path="/users" element={<UsersPage />} />
               </Route>

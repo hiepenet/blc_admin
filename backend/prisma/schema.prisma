@@ -228,3 +228,35 @@ model OffRequest {
   @@index([createdAt])
   @@map("off_requests")
 }
+
+model Customer {
+  bankAccount    String    @id @map("bankAccount") @db.VarChar(100)
+  userBankName   String    @map("userBankName") @db.VarChar(255)
+  bankName       String    @map("bankName") @db.VarChar(100)
+  sales          String?   @map("Sales") @db.VarChar(100)
+  corporate      String    @default("No") @map("Corporate") @db.VarChar(20)
+  status         String    @default("Active") @map("Status") @db.VarChar(50)
+  note           String?   @map("Note") @db.Text
+  support        String?   @map("Hỗ trợ") @db.Text
+  phoneNumber    String?   @map("phoneNumber") @db.VarChar(50)
+  email          String?   @map("email") @db.VarChar(255)
+  vso            String?   @map("VSO") @db.VarChar(100)
+  services       Json?     @map("services")
+  contactPerson  Json?     @map("contact_person")
+  representative Json?     @map("Representative")
+  taxInfo        Json?     @map("Tax_Info")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.VarChar(20)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String?   @map("updated_by") @db.VarChar(20)
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy     String?   @map("approved_by") @db.VarChar(20)
+
+  @@index([bankName])
+  @@index([sales])
+  @@index([corporate])
+  @@index([status])
+  @@index([vso])
+  @@index([createdAt])
+  @@map("customers")
+}

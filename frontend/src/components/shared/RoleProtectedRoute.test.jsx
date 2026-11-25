@@ -12,7 +12,8 @@ vi.mock('../../app/AuthContext.jsx', () => ({
 function renderWithRouter(
   initialEntry = '/users',
   allowedRoles = ['BoD'],
-  allowedUserIds = []
+  allowedUserIds = [],
+  allowedDepts = []
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
@@ -23,12 +24,14 @@ function renderWithRouter(
           element={
             <RoleProtectedRoute
               allowedRoles={allowedRoles}
+              allowedDepts={allowedDepts}
               allowedUserIds={allowedUserIds}
             />
           }
         >
           <Route path="/users" element={<div>Users Management Secret Content</div>} />
           <Route path="/productivity" element={<div>Productivity Leaderboard Content</div>} />
+          <Route path="/customers" element={<div>Customers Management Content</div>} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -129,5 +132,43 @@ describe('RoleProtectedRoute', () => {
       expect(screen.getByRole('heading', { name: /Không có quyền truy cập/i })).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('permits BoD, Finance (Kế toán), role Sale, and dept Sale/Finance when allowedRoles=["BoD","Sale","Finance"] and allowedDepts=["Sale","Finance"], while blocking Dev in IT', () => {
+    const allowedUsers = [
+      { id: 'BLC-001', name: 'Thinh BoD', role: 'BoD', dept: 'BoD' },
+      { id: 'BLC-006', name: 'Mai Finance', role: 'Finance', dept: 'Finance' },
+      { id: 'BLC-007', name: 'Staff In Finance Dept', role: 'Staff', dept: 'Finance' },
+      { id: 'BLC-003', name: 'Linh Sale', role: 'Sale', dept: 'Sale' },
+      { id: 'BLC-010', name: 'Staff In Sale Dept', role: 'Staff', dept: 'Sale' },
+    ];
+
+    for (const candidate of allowedUsers) {
+      useAuth.mockReturnValue({
+        user: candidate,
+        isAuthenticated: true,
+        isLoading: false,
+      });
+
+      const { unmount } = renderWithRouter(
+        '/customers',
+        ['BoD', 'Sale', 'Finance'],
+        [],
+        ['Sale', 'Finance']
+      );
+      expect(screen.getByText('Customers Management Content')).toBeInTheDocument();
+      expect(screen.queryByText(/Không có quyền truy cập/i)).not.toBeInTheDocument();
+      unmount();
+    }
+
+    useAuth.mockReturnValue({
+      user: { id: 'BLC-002', name: 'Duc Dev', role: 'Dev', dept: 'IT' },
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    renderWithRouter('/customers', ['BoD', 'Sale', 'Finance'], [], ['Sale', 'Finance']);
+    expect(screen.queryByText('Customers Management Content')).not.toBeInTheDocument();
+    expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
   });
 });
