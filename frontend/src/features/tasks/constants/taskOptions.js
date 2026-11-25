@@ -11,7 +11,7 @@ export const TASK_PRIORITY_OPTIONS = [
 
 export const TASK_STATUS_OPTIONS = [
   { value: 'Draft', label: 'Draft (Nháp)', tableLabel: 'Draft' },
-  { value: 'To_Do', label: 'To Do (Chờ)', tableLabel: 'To Do' },
+  { value: 'To_Do', label: 'To Do (Chờ duyệt)', tableLabel: 'To Do' },
   { value: 'In_Progress', label: 'In Progress (Đang làm)', tableLabel: 'In Progress' },
   { value: 'Completed', label: 'Completed (Hoàn thành)', tableLabel: 'Completed' },
 ];
@@ -178,27 +178,57 @@ export function isDeadlineUrgent(task) {
   return deadlineYmd <= thresholdYmd;
 }
 
+export function isPendingApprovalTask(task) {
+  return Boolean(task && task.status === 'To_Do' && !task.accepted);
+}
+
+export function getAvailableTaskStatusOptions({
+  isEdit = false,
+  currentStatus = 'To_Do',
+  isReadOnly = false,
+} = {}) {
+  if (isReadOnly) {
+    return TASK_STATUS_OPTIONS;
+  }
+  if (!isEdit || currentStatus === 'Draft') {
+    return TASK_STATUS_OPTIONS.filter((opt) => opt.value === 'Draft' || opt.value === 'To_Do');
+  }
+  if (currentStatus === 'In_Progress' || currentStatus === 'Completed') {
+    return TASK_STATUS_OPTIONS.filter(
+      (opt) => opt.value === 'In_Progress' || opt.value === 'Completed'
+    );
+  }
+  return TASK_STATUS_OPTIONS;
+}
+
 /**
  * Pure 2-way sync helper: Progress (%) -> Status
- * - 0%: if currentStatus is In_Progress or Completed -> To_Do (keep Draft if Draft)
- * - 1..99%: In_Progress
  * - 100%: Completed
+ * - 1..99%: In_Progress
+ * - 0%: keep In_Progress if editing an approved task (In_Progress/Completed),
+ *       keep Draft if Draft, otherwise To_Do
  */
 export function getStatusForProgress(progress, currentStatus = 'To_Do') {
   const p = Math.max(0, Math.min(100, Number(progress) || 0));
-  if (p === 0) {
-    return currentStatus === 'Draft' ? 'Draft' : 'To_Do';
-  }
   if (p >= 100) {
     return 'Completed';
   }
-  return 'In_Progress';
+  if (p >= 1) {
+    return 'In_Progress';
+  }
+  if (currentStatus === 'In_Progress' || currentStatus === 'Completed') {
+    return 'In_Progress';
+  }
+  if (currentStatus === 'Draft') {
+    return 'Draft';
+  }
+  return 'To_Do';
 }
 
 /**
  * Pure 2-way sync helper: Status -> Progress (%)
  * - Draft or To_Do -> 0
- * - In_Progress -> if progress is 0 or 100, set to 10 (keep 1..99 otherwise)
+ * - In_Progress -> starts at 0% (if switching from Completed 100% -> 0%, preserves 0..99%)
  * - Completed -> 100
  */
 export function getProgressForStatus(newStatus, currentProgress = 0) {
@@ -210,7 +240,7 @@ export function getProgressForStatus(newStatus, currentProgress = 0) {
     return 100;
   }
   if (newStatus === 'In_Progress') {
-    return p === 0 || p === 100 ? 10 : p;
+    return p === 100 ? 0 : p;
   }
   return p;
 }

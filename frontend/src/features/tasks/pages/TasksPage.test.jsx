@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import TasksPage from './TasksPage.jsx';
+import {
+  configureToastDurations,
+  TOAST_SUCCESS_DURATION_MS,
+  TOAST_ERROR_DURATION_MS,
+} from '../../../utils/toastConfig.js';
 import { useAuth } from '../../../app/AuthContext.jsx';
 import {
   getTodayVNYmd,
@@ -219,7 +225,7 @@ describe('TasksPage', () => {
     });
   });
 
-  it('opens Create Task modal, supports searchable dropdowns, 4 priorities, 2-way progress/status sync, and submits createTaskApi', async () => {
+  it('opens Create Task modal with only Draft/To_Do statuses and disabled 0% progress slider, supports searchable dropdowns, and submits createTaskApi', async () => {
     render(<TasksPage />);
     await screen.findByText('TSK202605020907D9K');
 
@@ -235,39 +241,30 @@ describe('TasksPage', () => {
     expect(within(prioritySelect).getByRole('option', { name: /Cao/i })).toBeInTheDocument();
     expect(within(prioritySelect).getByRole('option', { name: /Khẩn cấp/i })).toBeInTheDocument();
 
-    // Test 2-way sync: progress <-> status
+    // In Create mode: status only allows Draft & To_Do, progress slider is locked at 0%
     const statusSelect = within(dialog).getByLabelText(/Trạng thái hiện tại/i);
     const progressSlider = within(dialog).getByLabelText(/Tiến độ/i);
 
-    // Drag slider to 40 -> status auto-switches to In_Progress
-    fireEvent.change(progressSlider, { target: { value: '40' } });
-    expect(statusSelect).toHaveValue('In_Progress');
-
-    // Drag slider to 100 -> status auto-switches to Completed
-    fireEvent.change(progressSlider, { target: { value: '100' } });
-    expect(statusSelect).toHaveValue('Completed');
-
-    // Drag slider to 0 from Completed -> status auto-switches to To_Do
-    fireEvent.change(progressSlider, { target: { value: '0' } });
     expect(statusSelect).toHaveValue('To_Do');
+    expect(within(statusSelect).getByRole('option', { name: /Draft \(Nháp\)/i })).toBeInTheDocument();
+    expect(within(statusSelect).getByRole('option', { name: /To Do \(Chờ duyệt\)/i })).toBeInTheDocument();
+    expect(within(statusSelect).queryByRole('option', { name: /In Progress/i })).not.toBeInTheDocument();
+    expect(within(statusSelect).queryByRole('option', { name: /Completed/i })).not.toBeInTheDocument();
 
-    // Switch status to Draft -> progress stays 0, slider 0 keeps Draft
-    fireEvent.change(statusSelect, { target: { value: 'Draft' } });
+    expect(progressSlider).toBeDisabled();
     expect(progressSlider).toHaveValue('0');
-    fireEvent.change(progressSlider, { target: { value: '0' } });
+    expect(
+      within(dialog).getByText(/Tiến độ sẽ mở khóa sau khi công việc được phê duyệt/i)
+    ).toBeInTheDocument();
+
+    // Switch status to Draft and back to To_Do -> progress remains 0%
+    fireEvent.change(statusSelect, { target: { value: 'Draft' } });
     expect(statusSelect).toHaveValue('Draft');
+    expect(progressSlider).toHaveValue('0');
 
-    // Switch status to In_Progress when progress is 0 -> auto-sets progress to 10
-    fireEvent.change(statusSelect, { target: { value: 'In_Progress' } });
-    expect(progressSlider).toHaveValue('10');
-
-    // Switch status to Completed -> auto-sets progress to 100
-    fireEvent.change(statusSelect, { target: { value: 'Completed' } });
-    expect(progressSlider).toHaveValue('100');
-
-    // Switch status back to In_Progress from 100 -> auto-sets progress to 10
-    fireEvent.change(statusSelect, { target: { value: 'In_Progress' } });
-    expect(progressSlider).toHaveValue('10');
+    fireEvent.change(statusSelect, { target: { value: 'To_Do' } });
+    expect(statusSelect).toHaveValue('To_Do');
+    expect(progressSlider).toHaveValue('0');
 
     // Fill title
     fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
@@ -301,8 +298,8 @@ describe('TasksPage', () => {
           title: 'Tạo hoá đơn khách hàng A',
           type: '1',
           priority: 'High',
-          status: 'In_Progress',
-          progress: 10,
+          status: 'To_Do',
+          progress: 0,
           collaborators: ['BLC-002'],
         }),
         { mine: false }
@@ -315,7 +312,7 @@ describe('TasksPage', () => {
     });
   });
 
-  it('clicks a task row to open Update Task modal with creator metadata and submits updateTaskApi', async () => {
+  it('clicks an In_Progress task row to open Update Task modal, supports 2-way progress/status sync (0%..99% stays In_Progress, 100% Completed, Completed -> In_Progress resets to 0%), and submits updateTaskApi', async () => {
     render(<TasksPage />);
     const titleCell = await screen.findByText('Tích hợp cổng thanh toán QR');
 
@@ -336,13 +333,40 @@ describe('TasksPage', () => {
     expect(within(dialog).getByText(/Ngày tạo:/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/02\/05\/2026/)).toBeInTheDocument();
 
+    // Status dropdown for In_Progress task only contains In_Progress and Completed
+    const statusSelect = within(dialog).getByLabelText(/Trạng thái hiện tại/i);
+    const progressSlider = within(dialog).getByLabelText(/Tiến độ/i);
+    expect(progressSlider).not.toBeDisabled();
+    expect(within(statusSelect).getByRole('option', { name: /In Progress/i })).toBeInTheDocument();
+    expect(within(statusSelect).getByRole('option', { name: /Completed/i })).toBeInTheDocument();
+    expect(within(statusSelect).queryByRole('option', { name: /Draft/i })).not.toBeInTheDocument();
+    expect(within(statusSelect).queryByRole('option', { name: /To Do/i })).not.toBeInTheDocument();
+
+    // Drag slider to 0 -> stays In_Progress (never downgrades approved task to To_Do)
+    fireEvent.change(progressSlider, { target: { value: '0' } });
+    expect(statusSelect).toHaveValue('In_Progress');
+    expect(progressSlider).toHaveValue('0');
+
+    // Drag slider to 40 -> stays In_Progress
+    fireEvent.change(progressSlider, { target: { value: '40' } });
+    expect(statusSelect).toHaveValue('In_Progress');
+
+    // Switch status to Completed -> progress jumps to 100
+    fireEvent.change(statusSelect, { target: { value: 'Completed' } });
+    expect(progressSlider).toHaveValue('100');
+
+    // Switch status from Completed back to In_Progress -> progress resets to 0%
+    fireEvent.change(statusSelect, { target: { value: 'In_Progress' } });
+    expect(progressSlider).toHaveValue('0');
+
     // Update title & set progress to 100 (syncs to Completed -> triggers confirmation dialog)
     fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
       target: { value: 'Tích hợp cổng thanh toán QR v2' },
     });
-    fireEvent.change(within(dialog).getByLabelText(/Tiến độ/i), {
+    fireEvent.change(progressSlider, {
       target: { value: '100' },
     });
+    expect(statusSelect).toHaveValue('Completed');
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
 
@@ -369,18 +393,56 @@ describe('TasksPage', () => {
     });
   });
 
-  it('enforces delete button visibility (BoD sees all; Dev sees ONLY own createdBy rows) and stops propagation on delete click', async () => {
-    // 1. BoD sees delete button on BOTH rows
+  it('enforces delete button visibility on editable tasks (BoD sees all editable; Dev sees ONLY own createdBy editable rows; To_Do pending approval is locked for everyone) and stops propagation on delete click', async () => {
+    const draftTaskByDev = {
+      ...MOCK_TASKS[1],
+      id: 'TSK_DRAFT_DEV',
+      title: 'Bản nháp đối soát của Dev',
+      status: 'Draft',
+      accepted: false,
+      createdBy: 'BLC-002',
+    };
+    getTasksApi.mockResolvedValue({
+      items: [MOCK_TASKS[0], MOCK_TASKS[1], draftTaskByDev],
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 3,
+        totalPages: 1,
+        counts: MOCK_COUNTS,
+      },
+    });
+    deleteTaskApi.mockResolvedValue({
+      message: 'Xóa công việc thành công',
+      id: 'TSK_DRAFT_DEV',
+      counts: {
+        all: 11,
+        urgentDue: 4,
+        inProgress: 5,
+        pending: 2,
+        completed: 4,
+      },
+    });
+
+    // 1. BoD sees delete button on In_Progress (row 1) and Draft (row 3), but NOT on To_Do pending approval (row 2)
     const { unmount } = render(<TasksPage />);
     await screen.findByText('TSK202605020907D9K');
 
-    const bodRow1 = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
-    const bodRow2 = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
-    expect(within(bodRow1).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
-    expect(within(bodRow2).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
+    const bodRowInProgress = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
+    const bodRowToDo = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    const bodRowDraft = screen.getByText('Bản nháp đối soát của Dev').closest('tr');
+    expect(within(bodRowInProgress).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
+    expect(within(bodRowDraft).getByRole('button', { name: /Xóa công việc/i })).toBeInTheDocument();
+    expect(within(bodRowToDo).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+    expect(within(bodRowToDo).queryByRole('button', { name: /Chỉnh sửa công việc/i })).not.toBeInTheDocument();
+    expect(
+      within(bodRowToDo).getByRole('button', {
+        name: /Xem chi tiết công việc Kiểm tra xuất hoá đơn tháng 5/i,
+      })
+    ).toBeInTheDocument();
     unmount();
 
-    // 2. Dev (BLC-002) sees delete button ONLY on task created by BLC-002, NOT on BLC-001's task
+    // 2. Dev (BLC-002) sees delete button ONLY on own editable Draft task, NOT on BoD's In_Progress task or To_Do pending task
     useAuth.mockReturnValue({
       user: MOCK_EMPLOYEES[1], // Dev BLC-002
       isAuthenticated: true,
@@ -391,10 +453,12 @@ describe('TasksPage', () => {
     await screen.findByText('TSK202605020907D9K');
 
     const devRowOther = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
-    const devRowOwn = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    const devRowToDo = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    const devRowOwnDraft = screen.getByText('Bản nháp đối soát của Dev').closest('tr');
 
     expect(within(devRowOther).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
-    const ownDeleteBtn = within(devRowOwn).getByRole('button', { name: /Xóa công việc/i });
+    expect(within(devRowToDo).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+    const ownDeleteBtn = within(devRowOwnDraft).getByRole('button', { name: /Xóa công việc/i });
     expect(ownDeleteBtn).toBeInTheDocument();
 
     // Clicking delete stops propagation -> does NOT call getTaskByIdApi, opens confirm modal instead
@@ -404,12 +468,12 @@ describe('TasksPage', () => {
 
     const confirmDialog = await screen.findByRole('dialog');
     expect(within(confirmDialog).getByRole('heading', { name: /Xác nhận xóa công việc/i })).toBeInTheDocument();
-    expect(within(confirmDialog).getByText(/Kiểm tra xuất hoá đơn tháng 5/i)).toBeInTheDocument();
+    expect(within(confirmDialog).getByText(/Bản nháp đối soát của Dev/i)).toBeInTheDocument();
 
     fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận xóa/i }));
 
     await waitFor(() => {
-      expect(deleteTaskApi).toHaveBeenCalledWith('TSK202605031120ABC', { mine: false });
+      expect(deleteTaskApi).toHaveBeenCalledWith('TSK_DRAFT_DEV', { mine: false });
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã xóa công việc/i));
     });
   });
@@ -529,6 +593,18 @@ describe('TasksPage', () => {
   });
 
   it('immediately syncs all 5 tab counts upon deleteTaskApi response with mine option and shows toast.success', async () => {
+    deleteTaskApi.mockResolvedValue({
+      message: 'Xóa công việc thành công',
+      id: MOCK_TASKS[0].id,
+      counts: {
+        all: 11,
+        urgentDue: 3,
+        inProgress: 4,
+        pending: 3,
+        completed: 4,
+      },
+    });
+
     render(<TasksPage />);
     await screen.findByText('TSK202605020907D9K');
 
@@ -541,23 +617,137 @@ describe('TasksPage', () => {
     // Keep refresh after delete pending to prove instant count sync
     getTasksApi.mockImplementationOnce(() => new Promise(() => {}));
 
-    const targetRow = screen.getByText('Kiểm tra xuất hoá đơn tháng 5').closest('tr');
+    const targetRow = screen.getByText('Tích hợp cổng thanh toán QR').closest('tr');
     fireEvent.click(within(targetRow).getByRole('button', { name: /Xóa công việc/i }));
 
     const confirmDialog = await screen.findByRole('dialog');
     fireEvent.click(within(confirmDialog).getByRole('button', { name: /Xác nhận xóa/i }));
 
     await waitFor(() => {
-      expect(deleteTaskApi).toHaveBeenCalledWith('TSK202605031120ABC', { mine: true });
+      expect(deleteTaskApi).toHaveBeenCalledWith('TSK202605020907D9K', { mine: true });
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Đã xóa công việc/i));
     });
 
     const tablist = screen.getByRole('tablist');
     expect(within(tablist).getByRole('tab', { name: /Toàn bộ.*11/i })).toBeInTheDocument();
-    expect(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn.*4/i })).toBeInTheDocument();
-    expect(within(tablist).getByRole('tab', { name: /Đang làm.*5/i })).toBeInTheDocument();
-    expect(within(tablist).getByRole('tab', { name: /Chờ xử lý.*2/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Gấp - Đến hạn.*3/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Đang làm.*4/i })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Chờ xử lý.*3/i })).toBeInTheDocument();
     expect(within(tablist).getByRole('tab', { name: /Hoàn thành.*4/i })).toBeInTheDocument();
+  });
+
+  it('locks To_Do (accepted: false) pending approval tasks in table (only Eye button even for BoD) and opens read-only detail modal with pending approval badge and footer notice', async () => {
+    getTaskByIdApi.mockResolvedValue(MOCK_TASKS[1]); // To_Do, accepted: false
+
+    render(<TasksPage />);
+    const row = (await screen.findByText('Kiểm tra xuất hoá đơn tháng 5')).closest('tr');
+
+    expect(within(row).queryByRole('button', { name: /Chỉnh sửa công việc/i })).not.toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /Xóa công việc/i })).not.toBeInTheDocument();
+
+    const viewBtn = within(row).getByRole('button', {
+      name: /Xem chi tiết công việc Kiểm tra xuất hoá đơn tháng 5/i,
+    });
+    expect(viewBtn).toHaveAttribute('title', 'Xem chi tiết (Đang chờ phê duyệt · Chỉ xem)');
+
+    fireEvent.click(viewBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue('Kiểm tra xuất hoá đơn tháng 5')).toBeInTheDocument();
+    });
+
+    expect(within(dialog).getByRole('heading', { name: /Chi tiết công việc/i })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Đang chờ phê duyệt · Chỉ xem/i)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        /Công việc này đang ở trạng thái To Do \(Chờ phê duyệt\)\. Tất cả chỉ có quyền xem cho đến khi được BoD hoặc Người giám sát phê duyệt sang In Progress\./i
+      )
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Tiêu đề công việc/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Tiến độ/i)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Trạng thái hiện tại/i)).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: /Lưu công việc/i })).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/\* Công việc đang chờ phê duyệt — tất cả chỉ có quyền xem\./i)
+    ).toBeInTheDocument();
+  });
+
+  it('allows related user to edit a Draft task and transition Draft -> To_Do while keeping progress slider locked at 0%', async () => {
+    const draftTask = {
+      ...MOCK_TASKS[1],
+      id: 'TSK_DRAFT_EDIT',
+      title: 'Bản nháp kế hoạch tuần',
+      status: 'Draft',
+      accepted: false,
+      progress: 0,
+      createdBy: 'BLC-002',
+    };
+    getTasksApi.mockResolvedValue({
+      items: [draftTask],
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        counts: MOCK_COUNTS,
+      },
+    });
+    getTaskByIdApi.mockResolvedValue(draftTask);
+    updateTaskApi.mockResolvedValue({
+      task: {
+        ...draftTask,
+        title: 'Kế hoạch tuần gửi duyệt',
+        status: 'To_Do',
+      },
+      counts: MOCK_COUNTS,
+    });
+
+    useAuth.mockReturnValue({
+      user: MOCK_EMPLOYEES[1], // Dev BLC-002 (creator)
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<TasksPage />);
+    const row = (await screen.findByText('Bản nháp kế hoạch tuần')).closest('tr');
+    const editBtn = within(row).getByRole('button', {
+      name: /Chỉnh sửa công việc Bản nháp kế hoạch tuần/i,
+    });
+    fireEvent.click(editBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue('Bản nháp kế hoạch tuần')).toBeInTheDocument();
+    });
+
+    const statusSelect = within(dialog).getByLabelText(/Trạng thái hiện tại/i);
+    const progressSlider = within(dialog).getByLabelText(/Tiến độ/i);
+
+    expect(statusSelect).toHaveValue('Draft');
+    expect(within(statusSelect).getByRole('option', { name: /Draft \(Nháp\)/i })).toBeInTheDocument();
+    expect(within(statusSelect).getByRole('option', { name: /To Do \(Chờ duyệt\)/i })).toBeInTheDocument();
+    expect(within(statusSelect).queryByRole('option', { name: /In Progress/i })).not.toBeInTheDocument();
+    expect(progressSlider).toBeDisabled();
+
+    fireEvent.change(within(dialog).getByLabelText(/Tiêu đề công việc/i), {
+      target: { value: 'Kế hoạch tuần gửi duyệt' },
+    });
+    fireEvent.change(statusSelect, { target: { value: 'To_Do' } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lưu công việc/i }));
+
+    await waitFor(() => {
+      expect(updateTaskApi).toHaveBeenCalledWith(
+        'TSK_DRAFT_EDIT',
+        expect.objectContaining({
+          title: 'Kế hoạch tuần gửi duyệt',
+          status: 'To_Do',
+          progress: 0,
+        }),
+        { mine: false }
+      );
+    });
   });
 
   it('blocks submission with validation error when user types an invalid dd/mm/yyyy date and submits immediately without blurring', async () => {
@@ -783,5 +973,56 @@ describe('TasksPage', () => {
       within(dialog).getByText(/\* Bạn chỉ có quyền xem công việc này\./i)
     ).toBeInTheDocument();
     expect(within(dialog).getAllByRole('button', { name: /^Đóng$/i }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('initializes filters from URL query params (?tab=inProgress&type=1&priorityGroup=high&mine=true), shows active filter chips, and clears filters on click', async () => {
+    render(
+      <MemoryRouter initialEntries={['/tasks?tab=inProgress&type=1&priorityGroup=high&mine=true']}>
+        <TasksPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tab: 'inProgress',
+          type: '1',
+          priorityGroup: 'high',
+          mine: true,
+          page: 1,
+        })
+      );
+    });
+
+    expect(await screen.findByText('Hạng mục: Hoá đơn')).toBeInTheDocument();
+    expect(screen.getByText(/Độ ưu tiên cao \(Cao & Khẩn cấp\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Xóa bộ lọc/i }));
+
+    await waitFor(() => {
+      const lastCallArgs = getTasksApi.mock.calls[getTasksApi.mock.calls.length - 1][0];
+      expect(lastCallArgs.type).toBeUndefined();
+      expect(lastCallArgs.priorityGroup).toBeUndefined();
+      expect(lastCallArgs.tab).toBe('inProgress');
+    });
+  });
+
+  it('configures toast.success duration to 1000ms (1s) and toast.error duration to 2000ms (2s)', () => {
+    expect(TOAST_SUCCESS_DURATION_MS).toBe(1000);
+    expect(TOAST_ERROR_DURATION_MS).toBe(2000);
+
+    const rawSuccess = vi.fn();
+    const rawError = vi.fn();
+    const fakeToast = {
+      success: rawSuccess,
+      error: rawError,
+    };
+
+    configureToastDurations(fakeToast);
+    fakeToast.success('Lưu thành công');
+    fakeToast.error('Có lỗi xảy ra');
+
+    expect(rawSuccess).toHaveBeenCalledWith('Lưu thành công', { duration: 1000 });
+    expect(rawError).toHaveBeenCalledWith('Có lỗi xảy ra', { duration: 2000 });
   });
 });

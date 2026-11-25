@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const TASK_PRIORITY_VALUES = ['Low', 'Medium', 'High', 'Urgent'];
+export const TASK_PRIORITY_GROUP_VALUES = ['all', 'high'];
 export const TASK_STATUS_VALUES = ['Draft', 'To_Do', 'In_Progress', 'Completed'];
 export const TASK_TAB_VALUES = ['all', 'urgentDue', 'inProgress', 'pending', 'completed'];
 export const TASK_SORT_BY_VALUES = [
@@ -94,6 +95,22 @@ export const listTasksQuerySchema = z.object({
     z
       .enum(TASK_TAB_VALUES, {
         errorMap: () => ({ message: 'Tab lọc công việc không hợp lệ' }),
+      })
+      .default('all')
+  ),
+  type: z.preprocess(
+    (val) => {
+      if (typeof val !== 'string') return undefined;
+      const trimmed = val.trim();
+      return trimmed === '' || trimmed === 'all' ? undefined : trimmed;
+    },
+    z.string().max(50, 'Loại công việc không được vượt quá 50 ký tự').optional()
+  ),
+  priorityGroup: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(TASK_PRIORITY_GROUP_VALUES, {
+        errorMap: () => ({ message: 'Nhóm độ ưu tiên không hợp lệ' }),
       })
       .default('all')
   ),

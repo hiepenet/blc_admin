@@ -6,8 +6,19 @@ import MainLayout from '../layouts/MainLayout.jsx';
 import DashboardPage from './DashboardPage.jsx';
 import { useAuth } from '../app/AuthContext.jsx';
 
+import {
+  getDashboardSummaryApi,
+  getDashboardNotificationsApi,
+} from '../features/dashboard/api/dashboardApi.js';
+
 vi.mock('../app/AuthContext.jsx', () => ({
   useAuth: vi.fn(),
+}));
+
+vi.mock('../features/dashboard/api/dashboardApi.js', () => ({
+  getDashboardSummaryApi: vi.fn(() => new Promise(() => {})),
+  approveDashboardTaskApi: vi.fn(),
+  getDashboardNotificationsApi: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
 }));
 
 function renderDashboardInLayout() {
@@ -47,7 +58,7 @@ describe('DashboardPage & MainLayout', () => {
     });
   });
 
-  it('displays the user avatar icon trigger with user name, role, and initial letter and does not display a standalone Đăng xuất button when closed', () => {
+  it('displays the user avatar icon trigger with user name, role, and initial letter and renders the red sidebar Đăng xuất button under the user card', () => {
     renderDashboardInLayout();
 
     const trigger = screen.getByRole('button', { name: /Menu tài khoản/i });
@@ -58,10 +69,15 @@ describe('DashboardPage & MainLayout', () => {
     expect(within(trigger).getByText('BoD')).toBeInTheDocument();
     expect(within(trigger).getByText('T')).toBeInTheDocument();
 
-    expect(screen.queryByRole('button', { name: /Đăng xuất/i })).not.toBeInTheDocument();
+    const sidebarLogoutBtn = screen.getByRole('button', { name: /Đăng xuất/i });
+    expect(sidebarLogoutBtn).toBeInTheDocument();
+    expect(sidebarLogoutBtn.className).toMatch(/bg-red-600/);
+
     expect(screen.queryByRole('menuitem', { name: /Đăng xuất/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Đăng xuất/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(sidebarLogoutBtn);
+    expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 
   it('opens the dropdown with Đổi mật khẩu and Đăng xuất when clicking the user avatar icon', () => {
@@ -139,5 +155,95 @@ describe('DashboardPage & MainLayout', () => {
     expect(issuesLink).toBeInTheDocument();
     expect(issuesLink).toHaveAttribute('href', '/issues');
     expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
+  });
+
+  it('replaces fake header search input with contextual breadcrumb and Vietnam date badge, while keeping user profile dropdown', () => {
+    renderDashboardInLayout();
+
+    expect(
+      screen.queryByPlaceholderText(/Tìm kiếm tài nguyên, người dùng/i)
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Hệ thống BLC')).toBeInTheDocument();
+    expect(screen.getByText('Tổng quan Dashboard')).toBeInTheDocument();
+    expect(screen.getByTestId('header-vn-date')).toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+
+    // User profile dropdown remains intact on right side of header
+    const trigger = screen.getByRole('button', { name: /Menu tài khoản/i });
+    expect(within(trigger).getByText('Thinh Nguyen')).toBeInTheDocument();
+    expect(within(trigger).getByText('BoD')).toBeInTheDocument();
+  });
+
+  it('displays real unread notification count on bell, filters notifications by category tabs, marks all as read, and navigates on click', async () => {
+    window.localStorage.clear();
+    getDashboardNotificationsApi.mockResolvedValueOnce({
+      total: 3,
+      items: [
+        {
+          id: 'pending_approval:TSK-101',
+          category: 'pending_approval',
+          entityType: 'task',
+          entityId: 'TSK-101',
+          title: 'Duyệt cổng thanh toán QR',
+          subtitle: 'Chờ bạn phê duyệt • Tạo bởi: Duy Anh',
+          badgeLabel: 'Cần duyệt',
+          severity: 'high',
+          targetPath: '/tasks?tab=pending',
+          timestamp: '2026-11-25T02:00:00.000Z',
+        },
+        {
+          id: 'issue_unresolved:IBS-202',
+          category: 'issue_unresolved',
+          entityType: 'issue',
+          entityId: 'IBS-202',
+          title: 'Lỗi kết nối hoá đơn VAT',
+          subtitle: 'Mức độ: Critical • Hệ thống: E_Invoice',
+          badgeLabel: 'Bug chưa xử lý',
+          severity: 'critical',
+          targetPath: '/issues?statusGroup=unresolved',
+          timestamp: '2026-11-25T03:00:00.000Z',
+        },
+        {
+          id: 'task_urgent:TSK-303',
+          category: 'task_urgent',
+          entityType: 'task',
+          entityId: 'TSK-303',
+          title: 'Triển khai server dự phòng',
+          subtitle: 'Độ ưu tiên: Urgent • Hạn: 26/11/2026',
+          badgeLabel: 'Gấp / Đến hạn',
+          severity: 'high',
+          targetPath: '/tasks?tab=urgentDue&mine=true',
+          timestamp: '2026-11-25T04:00:00.000Z',
+        },
+      ],
+    });
+
+    renderDashboardInLayout();
+
+    const bellBtn = screen.getByRole('button', { name: /Thông báo/i });
+    const badge = await screen.findByTestId('notification-unread-badge');
+    expect(badge).toHaveTextContent('3');
+
+    fireEvent.click(bellBtn);
+
+    const panel = screen.getByRole('region', { name: /Trung tâm thông báo/i });
+    expect(within(panel).getByText('Duyệt cổng thanh toán QR')).toBeInTheDocument();
+    expect(within(panel).getByText('Lỗi kết nối hoá đơn VAT')).toBeInTheDocument();
+    expect(within(panel).getByText('Triển khai server dự phòng')).toBeInTheDocument();
+
+    // Filter by Bug / Sự cố tab
+    fireEvent.click(within(panel).getByRole('button', { name: /Bug \/ Sự cố/i }));
+    expect(within(panel).getByText('Lỗi kết nối hoá đơn VAT')).toBeInTheDocument();
+    expect(within(panel).queryByText('Duyệt cổng thanh toán QR')).not.toBeInTheDocument();
+
+    // Switch back to Tất cả and mark all as read
+    fireEvent.click(within(panel).getByRole('button', { name: /Tất cả/i }));
+    fireEvent.click(within(panel).getByRole('button', { name: /Đánh dấu đã đọc/i }));
+
+    expect(screen.queryByTestId('notification-unread-badge')).not.toBeInTheDocument();
+
+    // Click an issue notification -> navigates to /issues and closes dropdown
+    fireEvent.click(within(panel).getByText('Lỗi kết nối hoá đơn VAT'));
+    expect(screen.queryByRole('region', { name: /Trung tâm thông báo/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Issues Page')).toBeInTheDocument();
   });
 });

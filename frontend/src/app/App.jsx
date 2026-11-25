@@ -1,6 +1,10 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import {
+  configureToastDurations,
+  TOAST_SUCCESS_DURATION_MS,
+} from '../utils/toastConfig.js';
 import { AuthProvider } from './AuthContext.jsx';
 import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { ProtectedRoute } from '../components/shared/ProtectedRoute.jsx';
@@ -11,6 +15,8 @@ import TasksPage from '../features/tasks/pages/TasksPage.jsx';
 import IssuesPage from '../features/issues/pages/IssuesPage.jsx';
 import UsersPage from '../features/users/pages/UsersPage.jsx';
 
+configureToastDurations();
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -18,7 +24,7 @@ export default function App() {
         <Toaster
           position="top-right"
           closeButton
-          duration={3500}
+          duration={TOAST_SUCCESS_DURATION_MS}
           toastOptions={{
             classNames: {
               toast: 'shadow-lg border font-medium',
@@ -29,7 +35,8 @@ export default function App() {
               title: '!text-white font-semibold',
               description: '!text-white/90',
               icon: '!text-white',
-              closeButton: '!bg-white/20 !text-white !border-white/30 hover:!bg-white/30',
+              closeButton:
+                '!bg-white !text-slate-900 !border-2 !border-slate-300 shadow-md hover:!bg-red-600 hover:!text-white hover:!border-red-700',
             },
           }}
         />

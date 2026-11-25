@@ -20,6 +20,7 @@ import {
   formatDateDMY,
   isDeadlineUrgent,
   isUserRelatedToTask,
+  isPendingApprovalTask,
 } from '../constants/taskOptions.js';
 
 const LIMIT_OPTIONS = [10, 20, 50];
@@ -224,9 +225,12 @@ export function TasksTable({
                     : '-';
                 const progress = Math.max(0, Math.min(100, Number(task.progress) || 0));
                 const isCompleted = task.status === 'Completed' || progress >= 100;
-                const canEdit = !isCompleted && isUserRelatedToTask(task, currentUser);
+                const isPendingApproval = isPendingApprovalTask(task);
+                const canEdit =
+                  !isCompleted && !isPendingApproval && isUserRelatedToTask(task, currentUser);
                 const canDelete =
                   !isCompleted &&
+                  !isPendingApproval &&
                   (currentUser?.role === 'BoD' ||
                     Boolean(currentUser?.id && task.createdBy === currentUser.id));
 
@@ -361,7 +365,9 @@ export function TasksTable({
                             title={
                               isCompleted
                                 ? 'Xem chi tiết (Đã hoàn thành · Đã khóa)'
-                                : 'Xem chi tiết (Chỉ xem)'
+                                : isPendingApproval
+                                  ? 'Xem chi tiết (Đang chờ phê duyệt · Chỉ xem)'
+                                  : 'Xem chi tiết (Chỉ xem)'
                             }
                             className={`p-1.5 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 ${
                               isCompleted

@@ -5,7 +5,7 @@ export { parseBooleanQuery, mineQuerySchema };
 
 export const ISSUE_SEVERITY_VALUES = ['Low', 'Medium', 'High', 'Critical'];
 export const ISSUE_STATUS_VALUES = ['Open', 'In_Progress', 'Review', 'Fix', 'Closed'];
-export const ISSUE_STATUS_GROUP_VALUES = ['all', 'open', 'inProgress', 'resolved'];
+export const ISSUE_STATUS_GROUP_VALUES = ['all', 'open', 'inProgress', 'unresolved', 'resolved'];
 export const ISSUE_SYSTEM_GROUP_VALUES = [
   'all',
   'core',

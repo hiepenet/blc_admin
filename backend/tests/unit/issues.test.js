@@ -202,6 +202,9 @@ describe('Issues pure helpers & security utilities', () => {
     expect(buildStatusGroupWhere('inProgress')).toEqual({
       status: { in: ['In_Progress', 'Review'] },
     });
+    expect(buildStatusGroupWhere('unresolved')).toEqual({
+      status: { in: ['Open', 'In_Progress', 'Review'] },
+    });
     expect(buildStatusGroupWhere('resolved')).toEqual({
       status: { in: ['Fix', 'Closed'] },
     });
@@ -345,6 +348,30 @@ describe('Issues Management API (/api/v1/issues)', () => {
         { description: { contains: 'invoice', mode: 'insensitive' } },
         { system: { contains: 'invoice', mode: 'insensitive' } },
       ]);
+    });
+
+    it('filters by statusGroup=unresolved (Open, In_Progress, Review) matching Dashboard unresolvedIssues KPI', async () => {
+      const token = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+
+      prisma.issue.findMany.mockResolvedValueOnce([sampleIssueRow]);
+      prisma.issue.count.mockResolvedValueOnce(1);
+      mockIssueStats();
+      prisma.user.findMany.mockResolvedValueOnce([sampleUsersMini[3]]);
+
+      const res = await request(app)
+        .get('/api/v1/issues?statusGroup=unresolved')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.items).toHaveLength(1);
+      expect(prisma.issue.findMany.mock.calls[0][0].where).toEqual({
+        status: { in: ['Open', 'In_Progress', 'Review'] },
+      });
+      expect(prisma.issue.count.mock.calls[0][0].where).toEqual({
+        status: { in: ['Open', 'In_Progress', 'Review'] },
+      });
     });
 
     it('returns 400 VALIDATION_ERROR for invalid statusGroup or systemGroup', async () => {

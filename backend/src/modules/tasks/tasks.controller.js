@@ -53,7 +53,7 @@ export async function listTaskEmployees(req, res, next) {
 export async function getTaskById(req, res, next) {
   try {
     const { id } = taskIdParamSchema.parse(req.params);
-    const task = await tasksService.getTaskById(id);
+    const task = await tasksService.getTaskById(id, req.user);
 
     return res.status(200).json({
       success: true,
