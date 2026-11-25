@@ -62,6 +62,20 @@ enum IssueStatus {
   Closed      @map("Closed")
 }
 
+enum OffDatetimeType {
+  Full      @map("Full")
+  Morning   @map("Morning")
+  Afternoon @map("Afternoon")
+  Multi     @map("Multi")
+}
+
+enum OffRequestStatus {
+  Waiting  @map("Waiting")
+  Approved @map("Approved")
+  Reject   @map("Reject")
+  Delete   @map("Delete")
+}
+
 model User {
   id              String    @id @default(dbgenerated("('BLC-' || lpad(nextval('users_id_seq'::regclass)::text, 3, '0'))")) @map("ID") @db.VarChar(20)
   name            String    @map("Name") @db.VarChar(100)
@@ -76,12 +90,16 @@ model User {
   hashPassword    String    @map("HashPassword") @db.VarChar(255)
   github          String?   @map("github") @db.VarChar(255)
 
-  assignedTasks    Task[]    @relation("TaskAssignee")
-  createdTasks     Task[]    @relation("TaskCreator")
-  supervisedTasks  Task[]    @relation("TaskSupervisor")
-  reportedIssues   Issue[]   @relation("IssueReporter")
-  assignedIssues   Issue[]   @relation("IssueAssignee")
-  supervisedIssues Issue[]   @relation("IssueSupervisor")
+  assignedTasks           Task[]            @relation("TaskAssignee")
+  createdTasks            Task[]            @relation("TaskCreator")
+  supervisedTasks         Task[]            @relation("TaskSupervisor")
+  reportedIssues          Issue[]           @relation("IssueReporter")
+  assignedIssues          Issue[]           @relation("IssueAssignee")
+  supervisedIssues        Issue[]           @relation("IssueSupervisor")
+  createdSettingsOffDates SettingsOffDate[] @relation("SettingsOffDateCreator")
+  offRequests             OffRequest[]      @relation("OffRequestUser")
+  createdOffRequests      OffRequest[]      @relation("OffRequestCreator")
+  approvedOffRequests     OffRequest[]      @relation("OffRequestApprover")
 
   @@map("users")
 }
@@ -168,4 +186,45 @@ model Issue {
   @@index([supervisor])
   @@index([reportedAt])
   @@map("issues")
+}
+
+model SettingsOffDate {
+  id          String   @id @map("id") @db.VarChar(50)
+  name        String   @map("name") @db.VarChar(255)
+  fromDate    DateTime @map("from_date") @db.Date
+  toDate      DateTime @map("to_date") @db.Date
+  createdBy   String?  @map("created_by") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  creatorUser User?    @relation("SettingsOffDateCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([fromDate, toDate])
+  @@map("settings_off_dates")
+}
+
+model OffRequest {
+  offId           String           @id @map("off_id") @db.VarChar(50)
+  userId          String           @map("user_id") @db.VarChar(20)
+  deptId          Dept             @map("dept_id")
+  offFromDatetime DateTime         @map("off_from_datetime") @db.Timestamptz(6)
+  offToDatetime   DateTime         @map("off_to_datetime") @db.Timestamptz(6)
+  offDatetime     OffDatetimeType  @map("off_datetime")
+  offType         String           @default("Nghỉ phép") @map("off_type") @db.VarChar(100)
+  reason          String           @map("reason") @db.Text
+  createdBy       String?          @map("created_by") @db.VarChar(20)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  status          OffRequestStatus @default(Waiting) @map("status")
+  approvedBy      String?          @map("approved_by") @db.VarChar(20)
+  approvedAt      DateTime?        @map("approved_at") @db.Timestamptz(6)
+
+  requesterUser   User             @relation("OffRequestUser", fields: [userId], references: [id], onDelete: Restrict)
+  creatorUser     User?            @relation("OffRequestCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  approverUser    User?            @relation("OffRequestApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([deptId])
+  @@index([status])
+  @@index([offFromDatetime, offToDatetime])
+  @@index([createdAt])
+  @@map("off_requests")
 }

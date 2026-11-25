@@ -22,11 +22,14 @@ import {
   isDraftVisibleToActor,
   buildVisibleTaskWhere,
   buildPriorityGroupWhere,
+  isTopWorkloadBoDUser,
+  computeITWorkloadSummary,
 } from '../../src/modules/tasks/tasks.service.js';
 import {
   parseBooleanQuery,
   listTasksQuerySchema,
   mineQuerySchema,
+  TASK_DEPT_VALUES,
 } from '../../src/modules/tasks/tasks.validator.js';
 
 vi.mock('../../src/database/prisma.js', () => ({
@@ -263,6 +266,110 @@ describe('Tasks Service pure helpers', () => {
     expect(buildPriorityGroupWhere()).toEqual({});
   });
 
+  it('listTasksQuerySchema validates BoD dept and assignee filters and normalizes empty/all to undefined', () => {
+    expect(TASK_DEPT_VALUES).toEqual(['IT', 'Sale', 'Finance', 'BoD']);
+
+    expect(
+      listTasksQuerySchema.parse({ dept: 'IT', assignee: '  BLC-002  ' })
+    ).toEqual(
+      expect.objectContaining({
+        dept: 'IT',
+        assignee: 'BLC-002',
+      })
+    );
+
+    for (const emptyVal of ['', 'all', 'ALL', '  all ', null, undefined]) {
+      const parsed = listTasksQuerySchema.parse({ dept: emptyVal, assignee: emptyVal });
+      expect(parsed.dept).toBeUndefined();
+      expect(parsed.assignee).toBeUndefined();
+    }
+
+    expect(() => listTasksQuerySchema.parse({ dept: 'HR' })).toThrow(
+      'Bộ phận lọc không hợp lệ'
+    );
+    expect(() =>
+      listTasksQuerySchema.parse({ assignee: 'BLC-123456789012345678901' })
+    ).toThrow('Mã nhân viên lọc không hợp lệ');
+  });
+
+  it('isTopWorkloadBoDUser returns true strictly for BoD user with exact ID BLC-001', () => {
+    expect(isTopWorkloadBoDUser({ id: 'BLC-001', role: 'BoD' })).toBe(true);
+    expect(isTopWorkloadBoDUser({ id: '  BLC-001  ', role: 'BoD' })).toBe(true);
+
+    expect(isTopWorkloadBoDUser({ id: 'BLC_001', role: 'BoD' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-009', role: 'BoD' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-005', role: 'BoD' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-001', role: 'Dev' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-001', role: 'Manager' })).toBe(false);
+    expect(isTopWorkloadBoDUser('BLC-001')).toBe(false);
+    expect(isTopWorkloadBoDUser(null)).toBe(false);
+    expect(isTopWorkloadBoDUser(undefined)).toBe(false);
+  });
+
+  it('computeITWorkloadSummary ranks active IT staff into top 3 overloaded and top 3 idle within 7-day window', async () => {
+    vi.clearAllMocks();
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const within7Days = new Date('2026-11-20T12:00:00.000Z');
+    const olderThan7Days = new Date('2026-11-10T12:00:00.000Z');
+
+    const itUsers = [
+      { id: 'BLC-002', name: 'Nguyễn Minh Đức', firstName: 'Đức', dept: 'IT', role: 'Dev' },
+      { id: 'BLC-003', name: 'Trần Duy Anh', firstName: 'Anh', dept: 'IT', role: 'Dev' },
+      { id: 'BLC-004', name: 'Lê Hoàng Nam', firstName: 'Nam', dept: 'IT', role: 'Manager' },
+      { id: 'BLC-006', name: 'Phạm Quốc Bảo', firstName: 'Bảo', dept: 'IT', role: 'Dev' },
+    ];
+
+    prisma.user.findMany.mockResolvedValueOnce(itUsers);
+    prisma.task.findMany.mockResolvedValueOnce([
+      // BLC-003: 3 In_Progress, 2 Completed in last 7d
+      { assignee: 'BLC-003', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-003', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-003', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-003', status: 'Completed', updatedAt: within7Days },
+      { assignee: 'BLC-003', status: 'Completed', updatedAt: within7Days },
+      // BLC-002: 2 In_Progress, 3 Completed in last 7d (+1 older than 7d ignored)
+      { assignee: 'BLC-002', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-002', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-002', status: 'Completed', updatedAt: within7Days },
+      { assignee: 'BLC-002', status: 'Completed', updatedAt: within7Days },
+      { assignee: 'BLC-002', status: 'Completed', updatedAt: within7Days },
+      { assignee: 'BLC-002', status: 'Completed', updatedAt: olderThan7Days },
+      // BLC-004: 2 In_Progress, 1 Completed in last 7d
+      { assignee: 'BLC-004', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-004', status: 'In_Progress', updatedAt: within7Days },
+      { assignee: 'BLC-004', status: 'Completed', updatedAt: within7Days },
+      // BLC-006: 0 tasks
+    ]);
+
+    const summary = await computeITWorkloadSummary(now);
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { dept: 'IT', status: 'Active' },
+      orderBy: { id: 'asc' },
+      select: { id: true, name: true, firstName: true, dept: true, role: true },
+    });
+
+    expect(summary.overloaded.map((u) => ({
+      id: u.id,
+      inProgressCount: u.inProgressCount,
+      completedLast7DaysCount: u.completedLast7DaysCount,
+    }))).toEqual([
+      { id: 'BLC-003', inProgressCount: 3, completedLast7DaysCount: 2 },
+      { id: 'BLC-002', inProgressCount: 2, completedLast7DaysCount: 3 },
+      { id: 'BLC-004', inProgressCount: 2, completedLast7DaysCount: 1 },
+    ]);
+
+    expect(summary.idle.map((u) => ({
+      id: u.id,
+      inProgressCount: u.inProgressCount,
+      completedLast7DaysCount: u.completedLast7DaysCount,
+    }))).toEqual([
+      { id: 'BLC-006', inProgressCount: 0, completedLast7DaysCount: 0 },
+      { id: 'BLC-004', inProgressCount: 2, completedLast7DaysCount: 1 },
+      { id: 'BLC-002', inProgressCount: 2, completedLast7DaysCount: 3 },
+    ]);
+  });
+
   it('buildMineWhere builds 4-role OR clause including collaborators jsonb array_contains', () => {
     expect(buildMineWhere('BLC-002')).toEqual({
       OR: [
@@ -472,6 +579,7 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
           pending: 3,
           completed: 4,
         },
+        workloadSummary: null,
       });
 
       expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
@@ -693,6 +801,128 @@ describe('Tasks Management API (/api/v1/tasks)', () => {
       expect(prisma.task.count.mock.calls[3][0].where).toEqual({
         AND: [expectedBaseWhere, { status: 'In_Progress' }],
       });
+    });
+
+    it('applies dept and assignee filters and returns meta.workloadSummary when actor is BoD with exact id BLC-001', async () => {
+      const token = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC-001', role: 'BoD', status: 'Active' });
+
+      const itUsers = [
+        { id: 'BLC-002', name: 'Minh Duc', firstName: 'Minh', dept: 'IT', role: 'Dev' },
+        { id: 'BLC-003', name: 'Duy Anh', firstName: 'Duy', dept: 'IT', role: 'Dev' },
+      ];
+
+      prisma.task.findMany
+        .mockResolvedValueOnce([{ ...sampleTaskRow, collaborators: [] }]) // main listTasks query
+        .mockResolvedValueOnce([
+          { assignee: 'BLC-002', status: 'In_Progress', updatedAt: new Date() },
+          { assignee: 'BLC-002', status: 'Completed', updatedAt: new Date() },
+        ]); // workloadSummary tasks query
+
+      prisma.task.count
+        .mockResolvedValueOnce(1) // total
+        .mockResolvedValueOnce(1) // all
+        .mockResolvedValueOnce(1) // urgentDue
+        .mockResolvedValueOnce(1) // inProgress
+        .mockResolvedValueOnce(0) // pending
+        .mockResolvedValueOnce(0); // completed
+
+      prisma.user.findMany.mockResolvedValueOnce(itUsers);
+
+      const res = await request(app)
+        .get('/api/v1/tasks?dept=IT&assignee=BLC-002')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      const expectedBaseWhere = combineWhere(
+        buildVisibleTaskWhere('BLC-001'),
+        { assigneeUser: { is: { dept: 'IT' } } },
+        { assignee: 'BLC-002' }
+      );
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual(expectedBaseWhere);
+      expect(prisma.task.count.mock.calls[1][0].where).toEqual(expectedBaseWhere);
+
+      expect(res.body.meta.workloadSummary).toEqual({
+        overloaded: [
+          expect.objectContaining({ id: 'BLC-002', inProgressCount: 1, completedLast7DaysCount: 1 }),
+          expect.objectContaining({ id: 'BLC-003', inProgressCount: 0, completedLast7DaysCount: 0 }),
+        ],
+        idle: [
+          expect.objectContaining({ id: 'BLC-003', inProgressCount: 0, completedLast7DaysCount: 0 }),
+          expect.objectContaining({ id: 'BLC-002', inProgressCount: 1, completedLast7DaysCount: 1 }),
+        ],
+      });
+    });
+
+    it('applies dept/assignee filters for other BoD users (BLC-009, BLC_001) without workloadSummary, and ignores dept/assignee for non-BoD', async () => {
+      // 1) Other BoD user BLC-009: filters apply, workloadSummary is null
+      const otherBodToken = createToken({ id: 'BLC-009', email: 'bod9@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC-009', role: 'BoD', status: 'Active' });
+      prisma.task.findMany.mockResolvedValueOnce([]);
+      prisma.task.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0);
+
+      const resBod9 = await request(app)
+        .get('/api/v1/tasks?dept=IT&assignee=BLC-002')
+        .set('Authorization', `Bearer ${otherBodToken}`);
+
+      expect(resBod9.status).toBe(200);
+      expect(resBod9.body.meta.workloadSummary).toBeNull();
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual(
+        combineWhere(
+          buildVisibleTaskWhere('BLC-009'),
+          { assigneeUser: { is: { dept: 'IT' } } },
+          { assignee: 'BLC-002' }
+        )
+      );
+
+      // 2) Alias BLC_001 (BoD): workloadSummary must be null
+      vi.clearAllMocks();
+      const aliasBodToken = createToken({ id: 'BLC_001', email: 'bod1@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      mockActiveUser({ id: 'BLC_001', role: 'BoD', status: 'Active' });
+      prisma.task.findMany.mockResolvedValueOnce([]);
+      prisma.task.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0);
+
+      const resAliasBod = await request(app)
+        .get('/api/v1/tasks')
+        .set('Authorization', `Bearer ${aliasBodToken}`);
+
+      expect(resAliasBod.status).toBe(200);
+      expect(resAliasBod.body.meta.workloadSummary).toBeNull();
+
+      // 3) Non-BoD user (Dev BLC-002): dept and assignee query params ignored, workloadSummary is null
+      vi.clearAllMocks();
+      const devToken = createToken({ id: 'BLC-002', email: 'dev@vietqr.vn', role: 'Dev', dept: 'IT' });
+      mockActiveUser({ id: 'BLC-002', role: 'Dev', status: 'Active' });
+      prisma.task.findMany.mockResolvedValueOnce([]);
+      prisma.task.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0);
+
+      const resDev = await request(app)
+        .get('/api/v1/tasks?dept=IT&assignee=BLC-003')
+        .set('Authorization', `Bearer ${devToken}`);
+
+      expect(resDev.status).toBe(200);
+      expect(resDev.body.meta.workloadSummary).toBeNull();
+      expect(prisma.task.findMany.mock.calls[0][0].where).toEqual(
+        buildVisibleTaskWhere('BLC-002')
+      );
     });
   });
 

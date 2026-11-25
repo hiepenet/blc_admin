@@ -26,6 +26,10 @@ export function SearchableSelect({
   error = false,
   ariaLabel,
   className = '',
+  leftIcon = null,
+  triggerClassName = '',
+  placeholderClassName = 'text-slate-400',
+  dropdownClassName = '',
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -112,6 +116,15 @@ export function SearchableSelect({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative flex items-center">
+        {leftIcon && (
+          <span
+            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 flex items-center"
+            aria-hidden="true"
+          >
+            {leftIcon}
+          </span>
+        )}
+
         <button
           id={id}
           type="button"
@@ -120,18 +133,18 @@ export function SearchableSelect({
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           onClick={handleToggle}
-          className={`w-full pl-3.5 py-2.5 rounded-xl border text-sm text-left flex items-center transition-all focus:outline-none focus:ring-2 ${
+          className={`w-full ${leftIcon ? 'pl-8' : 'pl-3.5'} py-2.5 rounded-xl border text-sm text-left flex items-center transition-all focus:outline-none focus:ring-2 ${
             allowClear && selectedOption && !disabled ? 'pr-14' : 'pr-9'
           } ${
             disabled
               ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
               : `bg-slate-50 hover:bg-white focus:bg-white cursor-pointer ${triggerBorderClass}`
-          }`}
+          } ${triggerClassName}`}
         >
           <span
             title={displayLabel}
             className={`truncate block w-full ${
-              isPlaceholderShown ? 'text-slate-400' : 'text-slate-900 font-medium'
+              isPlaceholderShown ? placeholderClassName : 'text-slate-900 font-medium'
             }`}
           >
             {displayLabel}
@@ -161,7 +174,9 @@ export function SearchableSelect({
       </div>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 mt-1.5 z-50 bg-white rounded-xl border border-slate-200 shadow-lg overflow-hidden">
+        <div
+          className={`absolute left-0 right-0 mt-1.5 z-50 bg-white rounded-xl border border-slate-200 shadow-lg overflow-hidden ${dropdownClassName}`}
+        >
           <div className="p-2 border-b border-slate-100 bg-slate-50/70">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

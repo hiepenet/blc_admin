@@ -29,6 +29,7 @@ function renderDashboardInLayout() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/tasks" element={<div>Tasks Page</div>} />
           <Route path="/issues" element={<div>Issues Page</div>} />
+          <Route path="/off-requests" element={<div>Off Requests Page</div>} />
           <Route path="/users" element={<div>Users Page</div>} />
         </Route>
       </Routes>
@@ -125,6 +126,10 @@ describe('DashboardPage & MainLayout', () => {
     expect(issuesLink).toBeInTheDocument();
     expect(issuesLink).toHaveAttribute('href', '/issues');
 
+    const offRequestsLink = screen.getByRole('link', { name: /Yêu cầu - Đề nghị/i });
+    expect(offRequestsLink).toBeInTheDocument();
+    expect(offRequestsLink).toHaveAttribute('href', '/off-requests');
+
     const usersLink = screen.getByRole('link', { name: /Quản lý Nhân viên/i });
     expect(usersLink).toBeInTheDocument();
     expect(usersLink).toHaveAttribute('href', '/users');
@@ -154,6 +159,9 @@ describe('DashboardPage & MainLayout', () => {
     const issuesLink = screen.getByRole('link', { name: /Báo cáo lỗi & Sự cố/i });
     expect(issuesLink).toBeInTheDocument();
     expect(issuesLink).toHaveAttribute('href', '/issues');
+    const offRequestsLink = screen.getByRole('link', { name: /Yêu cầu - Đề nghị/i });
+    expect(offRequestsLink).toBeInTheDocument();
+    expect(offRequestsLink).toHaveAttribute('href', '/off-requests');
     expect(screen.queryByRole('link', { name: /Quản lý Nhân viên/i })).not.toBeInTheDocument();
   });
 
@@ -245,5 +253,34 @@ describe('DashboardPage & MainLayout', () => {
     fireEvent.click(within(panel).getByText('Lỗi kết nối hoá đơn VAT'));
     expect(screen.queryByRole('region', { name: /Trung tâm thông báo/i })).not.toBeInTheDocument();
     expect(await screen.findByText('Issues Page')).toBeInTheDocument();
+  });
+
+  it('renders the Top Header Tạo mới quick-create button next to the notification bell and opens Task or Issue creation modals', async () => {
+    renderDashboardInLayout();
+
+    const quickCreateBtn = screen.getByRole('button', { name: /Tạo mới nhanh/i });
+    expect(quickCreateBtn).toBeInTheDocument();
+    expect(quickCreateBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(quickCreateBtn);
+    expect(quickCreateBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const menu = screen.getByRole('menu');
+    const createTaskItem = within(menu).getByRole('menuitem', { name: /Tạo công việc mới/i });
+    const createIssueItem = within(menu).getByRole('menuitem', { name: /Báo cáo lỗi \/ Sự cố/i });
+    expect(createTaskItem).toBeInTheDocument();
+    expect(createIssueItem).toBeInTheDocument();
+
+    // Click Tạo công việc mới -> opens TaskFormModal dialog
+    fireEvent.click(createTaskItem);
+    const taskDialog = await screen.findByRole('dialog');
+    expect(within(taskDialog).getByRole('heading', { name: /Tạo công việc mới/i })).toBeInTheDocument();
+    fireEvent.click(within(taskDialog).getByRole('button', { name: /^Hủy$/i }));
+
+    // Re-open menu and click Báo cáo lỗi / Sự cố -> opens IssueFormModal dialog
+    fireEvent.click(quickCreateBtn);
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Báo cáo lỗi \/ Sự cố/i }));
+    const issueDialog = await screen.findByRole('dialog');
+    expect(within(issueDialog).getByRole('heading', { name: /Báo cáo Issue \/ Bug/i })).toBeInTheDocument();
   });
 });

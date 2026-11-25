@@ -248,6 +248,16 @@ function IssuesPageContent() {
     }
   }, [optionsError, loadDropdownOptions]);
 
+  useEffect(() => {
+    const handleEntityCreated = (event) => {
+      if (!event?.detail?.type || event.detail.type === 'issue') {
+        triggerRefresh();
+      }
+    };
+    window.addEventListener('blc:entity-created', handleEntityCreated);
+    return () => window.removeEventListener('blc:entity-created', handleEntityCreated);
+  }, [triggerRefresh]);
+
   const syncUrlParams = useCallback(
     (nextStatus, nextSystem, nextMine) => {
       const next = new URLSearchParams(searchParams);

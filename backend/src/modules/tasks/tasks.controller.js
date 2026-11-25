@@ -10,7 +10,7 @@ import * as tasksService from './tasks.service.js';
 export async function listTasks(req, res, next) {
   try {
     const validatedQuery = listTasksQuerySchema.parse(req.query);
-    const { items, meta } = await tasksService.listTasks(validatedQuery, req.user.id);
+    const { items, meta } = await tasksService.listTasks(validatedQuery, req.user);
 
     return res.status(200).json({
       success: true,

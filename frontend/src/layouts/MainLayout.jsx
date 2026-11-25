@@ -14,6 +14,7 @@ import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
 import { ChangePasswordModal } from '../features/auth/components/ChangePasswordModal.jsx';
 import { NotificationBellDropdown } from '../features/dashboard/components/NotificationBellDropdown.jsx';
+import { HeaderQuickCreateMenu } from './HeaderQuickCreateMenu.jsx';
 import { getRoleLabel } from '../features/users/constants/userOptions.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
@@ -39,6 +40,7 @@ function formatVNHeaderDate(now = new Date()) {
 function getPageTitleForPath(pathname = '/') {
   if (pathname.startsWith('/tasks')) return 'Danh sách công việc';
   if (pathname.startsWith('/issues')) return 'Báo cáo lỗi & Sự cố';
+  if (pathname.startsWith('/off-requests')) return 'Yêu cầu - Đề nghị';
   if (pathname.startsWith('/users')) return 'Quản lý Nhân viên';
   return 'Tổng quan Dashboard';
 }
@@ -85,6 +87,11 @@ export function MainLayout() {
           <NavLink to="/issues" className={navLinkClass}>
             <Bug className="w-5 h-5 shrink-0" aria-hidden="true" />
             Báo cáo lỗi &amp; Sự cố
+          </NavLink>
+
+          <NavLink to="/off-requests" className={navLinkClass}>
+            <CalendarDays className="w-5 h-5 shrink-0" aria-hidden="true" />
+            Yêu cầu - Đề nghị
           </NavLink>
 
           {isBoD && (
@@ -153,6 +160,8 @@ export function MainLayout() {
           </div>
 
           <div className="flex items-center gap-3">
+            <HeaderQuickCreateMenu user={user} />
+
             <NotificationBellDropdown user={user} />
 
             <UserMenuDropdown

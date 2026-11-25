@@ -24,6 +24,19 @@ export const TASK_TABS = [
   { key: 'completed', label: 'Hoàn thành', countKey: 'completed' },
 ];
 
+export const TASK_DEPT_OPTIONS = [
+  { value: '', label: 'Tất cả Bộ phận' },
+  { value: 'IT', label: 'Bộ phận IT' },
+  { value: 'Sale', label: 'Bộ phận Sale' },
+  { value: 'Finance', label: 'Bộ phận Finance' },
+  { value: 'BoD', label: 'Ban Giám Đốc (BoD)' },
+];
+
+export function isTopWorkloadBoDUser(user) {
+  if (!user || user.role !== 'BoD') return false;
+  return String(user.id || '').trim() === 'BLC-001';
+}
+
 const STATUS_TABLE_LABEL_MAP = TASK_STATUS_OPTIONS.reduce((acc, opt) => {
   acc[opt.value] = opt.tableLabel;
   return acc;

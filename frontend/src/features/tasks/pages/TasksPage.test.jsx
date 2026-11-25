@@ -14,6 +14,8 @@ import {
   getTodayVNYmd,
   addDaysToYmd,
   formatYmdToDMY,
+  TASK_DEPT_OPTIONS,
+  isTopWorkloadBoDUser,
 } from '../constants/taskOptions.js';
 import {
   getTasksApi,
@@ -1024,5 +1026,166 @@ describe('TasksPage', () => {
 
     expect(rawSuccess).toHaveBeenCalledWith('Lưu thành công', { duration: 1000 });
     expect(rawError).toHaveBeenCalledWith('Có lỗi xảy ra', { duration: 2000 });
+  });
+
+  it('validates isTopWorkloadBoDUser strictly for role BoD and exact id BLC-001 (rejecting BLC_001 and other IDs)', () => {
+    expect(isTopWorkloadBoDUser({ id: 'BLC-001', role: 'BoD' })).toBe(true);
+    expect(isTopWorkloadBoDUser({ id: ' BLC-001 ', role: 'BoD' })).toBe(true);
+    expect(isTopWorkloadBoDUser({ id: 'BLC_001', role: 'BoD' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-009', role: 'BoD' })).toBe(false);
+    expect(isTopWorkloadBoDUser({ id: 'BLC-001', role: 'Dev' })).toBe(false);
+    expect(isTopWorkloadBoDUser(null)).toBe(false);
+    expect(TASK_DEPT_OPTIONS.map((o) => o.value)).toEqual(['', 'IT', 'Sale', 'Finance', 'BoD']);
+  });
+
+  it('renders TOP 3 OVERLOADED (IT) and TOP 3 IDLE (IT) workload cards and dept/employee filters for BoD BLC-001, and supports click-to-filter by employee and auto-clearing incompatible assignee on dept change', async () => {
+    getTasksApi.mockResolvedValue({
+      items: MOCK_TASKS,
+      meta: {
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        counts: MOCK_COUNTS,
+        workloadSummary: {
+          overloaded: [
+            {
+              id: 'BLC-002',
+              name: 'Hiệp Nguyễn',
+              dept: 'IT',
+              inProgressCount: 5,
+              completedLast7DaysCount: 3,
+            },
+            {
+              id: 'BLC-004',
+              name: 'Trường Đào',
+              dept: 'IT',
+              inProgressCount: 1,
+              completedLast7DaysCount: 4,
+            },
+          ],
+          idle: [
+            {
+              id: 'BLC-004',
+              name: 'Trường Đào',
+              dept: 'IT',
+              inProgressCount: 1,
+              completedLast7DaysCount: 4,
+            },
+            {
+              id: 'BLC-002',
+              name: 'Hiệp Nguyễn',
+              dept: 'IT',
+              inProgressCount: 5,
+              completedLast7DaysCount: 3,
+            },
+          ],
+        },
+      },
+    });
+
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    // BoD filters and + Tạo công việc button are visible
+    const deptSelect = screen.getByLabelText('Lọc theo bộ phận');
+    const empSelect = screen.getByLabelText('Lọc theo nhân viên');
+    expect(deptSelect).toBeInTheDocument();
+    expect(empSelect).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tạo công việc/i })).toBeInTheDocument();
+
+    // Top 3 Overloaded and Idle cards are rendered for BLC-001
+    expect(screen.getByText('TOP 3 OVERLOADED (IT)')).toBeInTheDocument();
+    expect(screen.getByText('TOP 3 IDLE (IT)')).toBeInTheDocument();
+    expect(screen.getAllByText(/Hoàn thành 7 ngày:/i).length).toBeGreaterThanOrEqual(2);
+
+    // Click #1 Overloaded employee (Hiệp Nguyễn - BLC-002) -> filters table by assignee: 'BLC-002'
+    const overloadedHeading = screen.getByText('TOP 3 OVERLOADED (IT)');
+    const overloadedCard = overloadedHeading.closest('div.bg-white');
+    const hiepBtn = within(overloadedCard).getByRole('button', { name: /Hiệp Nguyễn/i });
+    fireEvent.click(hiepBtn);
+
+    await waitFor(() => {
+      expect(getTasksApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          assignee: 'BLC-002',
+          page: 1,
+        })
+      );
+    });
+    expect(empSelect).toHaveTextContent('Hiệp Nguyễn');
+    expect(hiepBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Click same employee again -> toggles assignee filter off
+    fireEvent.click(hiepBtn);
+    await waitFor(() => {
+      const lastArgs = getTasksApi.mock.calls[getTasksApi.mock.calls.length - 1][0];
+      expect(lastArgs.assignee).toBeUndefined();
+    });
+    expect(empSelect).toHaveTextContent('Tất cả nhân viên');
+
+    // Test quick search inside "Lọc theo nhân viên" SearchableSelect
+    fireEvent.click(empSelect);
+    const empSearchInput = screen.getByPlaceholderText('Tìm nhanh nhân viên...');
+    fireEvent.change(empSearchInput, { target: { value: 'hiep' } });
+    fireEvent.click(screen.getByRole('option', { name: /Hiệp Nguyễn/i }));
+
+    await waitFor(() => {
+      expect(empSelect).toHaveTextContent('Hiệp Nguyễn');
+      expect(getTasksApi).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          assignee: 'BLC-002',
+        })
+      );
+    });
+
+    // Switch department to Sale -> incompatible IT assignee is cleared
+    fireEvent.change(deptSelect, { target: { value: 'Sale' } });
+    await waitFor(() => {
+      const lastArgs = getTasksApi.mock.calls[getTasksApi.mock.calls.length - 1][0];
+      expect(lastArgs.dept).toBe('Sale');
+      expect(lastArgs.assignee).toBeUndefined();
+    });
+    expect(empSelect).toHaveTextContent('Tất cả nhân viên');
+  });
+
+  it('hides TOP 3 OVERLOADED (IT) and TOP 3 IDLE (IT) cards for BoD with ID BLC_001 or BLC-009 and for Dev users', async () => {
+    // 1. BoD with BLC_001: sees BoD filter dropdowns and + Tạo công việc, but NOT Top 3 cards
+    useAuth.mockReturnValue({
+      user: {
+        id: 'BLC_001',
+        name: 'BoD Alias',
+        firstName: 'BoD',
+        dept: 'BoD',
+        role: 'BoD',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    const { unmount } = render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    expect(screen.getByLabelText('Lọc theo bộ phận')).toBeInTheDocument();
+    expect(screen.getByLabelText('Lọc theo nhân viên')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tạo công việc/i })).toBeInTheDocument();
+    expect(screen.queryByText('TOP 3 OVERLOADED (IT)')).not.toBeInTheDocument();
+    expect(screen.queryByText('TOP 3 IDLE (IT)')).not.toBeInTheDocument();
+    unmount();
+
+    // 2. Dev (BLC-002): neither BoD filter dropdowns nor Top 3 cards are rendered
+    useAuth.mockReturnValue({
+      user: MOCK_EMPLOYEES[1],
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    render(<TasksPage />);
+    await screen.findByText('TSK202605020907D9K');
+
+    expect(screen.queryByLabelText('Lọc theo bộ phận')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Lọc theo nhân viên')).not.toBeInTheDocument();
+    expect(screen.queryByText('TOP 3 OVERLOADED (IT)')).not.toBeInTheDocument();
+    expect(screen.queryByText('TOP 3 IDLE (IT)')).not.toBeInTheDocument();
   });
 });

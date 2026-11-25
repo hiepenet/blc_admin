@@ -10,6 +10,7 @@ import {
   getTaskTypesApi,
   getTaskEmployeesApi,
 } from '../../tasks/api/tasksApi.js';
+import { isTopWorkloadBoDUser } from '../../tasks/constants/taskOptions.js';
 import { TaskFormModal } from '../../tasks/components/TaskFormModal.jsx';
 import { DashboardSkeleton } from '../components/DashboardSkeleton.jsx';
 import { DashboardKpiGrid } from '../components/DashboardKpiGrid.jsx';
@@ -163,8 +164,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 4. Top 5 Productivity Ranking */}
-      <TopPerformersSection performers={summary?.topPerformers} />
+      {/* 4. Top 5 Productivity Ranking — exclusively visible to BoD BLC-001 */}
+      {isTopWorkloadBoDUser(user) && (
+        <TopPerformersSection performers={summary?.topPerformers} />
+      )}
 
       {/* 5. Leave Statistics */}
       <LeaveStatsSection leaveSummary={summary?.leaveSummary} />
