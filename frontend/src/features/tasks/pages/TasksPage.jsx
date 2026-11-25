@@ -8,6 +8,8 @@ import {
   AlertCircle,
   AlertTriangle,
   Loader2,
+  Building2,
+  Filter,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,9 +20,15 @@ import {
   getTaskEmployeesApi,
   deleteTaskApi,
 } from '../api/tasksApi.js';
-import { TASK_TABS } from '../constants/taskOptions.js';
+import {
+  TASK_TABS,
+  TASK_DEPT_OPTIONS,
+  isTopWorkloadBoDUser,
+} from '../constants/taskOptions.js';
+import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 import { TasksTable } from '../components/TasksTable.jsx';
 import { TaskFormModal } from '../components/TaskFormModal.jsx';
+import { BoDWorkloadCards } from '../components/BoDWorkloadCards.jsx';
 
 const DEFAULT_COUNTS = {
   all: 0,
@@ -31,8 +39,9 @@ const DEFAULT_COUNTS = {
 };
 
 const VALID_TASK_TABS = ['all', 'urgentDue', 'inProgress', 'pending', 'completed'];
+const VALID_TASK_DEPTS = ['IT', 'Sale', 'Finance', 'BoD'];
 
-function parseTaskSearchParams(searchParams) {
+function parseTaskSearchParams(searchParams, isBoD = false) {
   const rawTab = searchParams.get('tab');
   const activeTab = VALID_TASK_TABS.includes(rawTab) ? rawTab : 'all';
   const rawType = (searchParams.get('type') || '').trim();
@@ -41,19 +50,28 @@ function parseTaskSearchParams(searchParams) {
   const priorityGroup = rawPriority === 'high' ? 'high' : 'all';
   const rawMine = searchParams.get('mine');
   const onlyMine = rawMine === 'true' || rawMine === '1';
-  return { activeTab, typeFilter, priorityGroup, onlyMine };
+  const rawDept = (searchParams.get('dept') || '').trim();
+  const deptFilter = isBoD && VALID_TASK_DEPTS.includes(rawDept) ? rawDept : '';
+  const rawAssignee = (searchParams.get('assignee') || '').trim();
+  const assigneeFilter =
+    isBoD && rawAssignee && rawAssignee.toLowerCase() !== 'all' ? rawAssignee : '';
+  return { activeTab, typeFilter, priorityGroup, onlyMine, deptFilter, assigneeFilter };
 }
 
 function TasksPageContent() {
   const { user: currentUser } = useAuth();
+  const isBoD = currentUser?.role === 'BoD';
+  const showTopWorkloadCards = isTopWorkloadBoDUser(currentUser);
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialParams = parseTaskSearchParams(searchParams);
+  const initialParams = parseTaskSearchParams(searchParams, isBoD);
 
   // Query state
   const [activeTab, setActiveTab] = useState(initialParams.activeTab);
   const [typeFilter, setTypeFilter] = useState(initialParams.typeFilter);
   const [priorityGroup, setPriorityGroup] = useState(initialParams.priorityGroup);
   const [onlyMine, setOnlyMine] = useState(initialParams.onlyMine);
+  const [deptFilter, setDeptFilter] = useState(initialParams.deptFilter);
+  const [assigneeFilter, setAssigneeFilter] = useState(initialParams.assigneeFilter);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -64,14 +82,18 @@ function TasksPageContent() {
 
   // Sync state when URL query params change externally
   useEffect(() => {
-    const parsed = parseTaskSearchParams(searchParams);
+    const parsed = parseTaskSearchParams(searchParams, isBoD);
     setActiveTab((prev) => (prev !== parsed.activeTab ? parsed.activeTab : prev));
     setTypeFilter((prev) => (prev !== parsed.typeFilter ? parsed.typeFilter : prev));
     setPriorityGroup((prev) =>
       prev !== parsed.priorityGroup ? parsed.priorityGroup : prev
     );
     setOnlyMine((prev) => (prev !== parsed.onlyMine ? parsed.onlyMine : prev));
-  }, [searchParams]);
+    setDeptFilter((prev) => (prev !== parsed.deptFilter ? parsed.deptFilter : prev));
+    setAssigneeFilter((prev) =>
+      prev !== parsed.assigneeFilter ? parsed.assigneeFilter : prev
+    );
+  }, [searchParams, isBoD]);
 
   // Server data state
   const [tasks, setTasks] = useState([]);
@@ -81,6 +103,7 @@ function TasksPageContent() {
     total: 0,
     totalPages: 1,
     counts: DEFAULT_COUNTS,
+    workloadSummary: null,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -163,6 +186,12 @@ function TasksPageContent() {
     if (priorityGroup === 'high') {
       params.priorityGroup = 'high';
     }
+    if (isBoD && deptFilter) {
+      params.dept = deptFilter;
+    }
+    if (isBoD && assigneeFilter) {
+      params.assignee = assigneeFilter;
+    }
 
     getTasksApi(params)
       .then((result) => {
@@ -174,6 +203,7 @@ function TasksPageContent() {
           total: result?.meta?.total ?? result?.items?.length ?? 0,
           totalPages: result?.meta?.totalPages ?? 1,
           counts: result?.meta?.counts || DEFAULT_COUNTS,
+          workloadSummary: result?.meta?.workloadSummary || null,
         });
       })
       .catch((err) => {
@@ -195,6 +225,9 @@ function TasksPageContent() {
     typeFilter,
     priorityGroup,
     onlyMine,
+    isBoD,
+    deptFilter,
+    assigneeFilter,
     debouncedSearch,
     page,
     limit,
@@ -225,8 +258,25 @@ function TasksPageContent() {
     }
   }, [optionsError, loadDropdownOptions]);
 
+  useEffect(() => {
+    const handleEntityCreated = (event) => {
+      if (!event?.detail?.type || event.detail.type === 'task') {
+        triggerRefresh();
+      }
+    };
+    window.addEventListener('blc:entity-created', handleEntityCreated);
+    return () => window.removeEventListener('blc:entity-created', handleEntityCreated);
+  }, [triggerRefresh]);
+
   const syncUrlParams = useCallback(
-    (nextTab, nextType, nextPriority, nextMine) => {
+    (
+      nextTab,
+      nextType,
+      nextPriority,
+      nextMine,
+      nextDept = deptFilter,
+      nextAssignee = assigneeFilter
+    ) => {
       const next = new URLSearchParams(searchParams);
       if (nextTab && nextTab !== 'all') {
         next.set('tab', nextTab);
@@ -248,10 +298,58 @@ function TasksPageContent() {
       } else {
         next.delete('mine');
       }
+      if (isBoD && nextDept) {
+        next.set('dept', nextDept);
+      } else {
+        next.delete('dept');
+      }
+      if (isBoD && nextAssignee) {
+        next.set('assignee', nextAssignee);
+      } else {
+        next.delete('assignee');
+      }
       setSearchParams(next, { replace: true });
     },
-    [searchParams, setSearchParams]
+    [searchParams, setSearchParams, isBoD, deptFilter, assigneeFilter]
   );
+
+  const handleDeptFilterChange = (event) => {
+    const nextDept = event.target.value;
+    let nextAssignee = assigneeFilter;
+    if (nextDept && assigneeFilter) {
+      const selectedEmp = employees.find((emp) => emp.id === assigneeFilter);
+      if (selectedEmp?.dept && selectedEmp.dept !== nextDept) {
+        nextAssignee = '';
+        setAssigneeFilter('');
+      }
+    }
+    setDeptFilter(nextDept);
+    setPage(1);
+    syncUrlParams(activeTab, typeFilter, priorityGroup, onlyMine, nextDept, nextAssignee);
+  };
+
+  const handleAssigneeFilterChange = (eventOrValue) => {
+    const nextAssignee =
+      typeof eventOrValue === 'string'
+        ? eventOrValue
+        : eventOrValue?.target?.value ?? '';
+    setAssigneeFilter(nextAssignee);
+    setPage(1);
+    syncUrlParams(activeTab, typeFilter, priorityGroup, onlyMine, deptFilter, nextAssignee);
+  };
+
+  const handleSelectWorkloadEmployee = (empId) => {
+    if (!empId) return;
+    const nextAssignee = assigneeFilter === empId ? '' : empId;
+    let nextDept = deptFilter;
+    if (nextAssignee && deptFilter && deptFilter !== 'IT') {
+      nextDept = '';
+      setDeptFilter('');
+    }
+    setAssigneeFilter(nextAssignee);
+    setPage(1);
+    syncUrlParams(activeTab, typeFilter, priorityGroup, onlyMine, nextDept, nextAssignee);
+  };
 
   const handleTabChange = (tabKey) => {
     setActiveTab(tabKey);
@@ -366,30 +464,84 @@ function TasksPageContent() {
   const matchedTypeName = typeFilter
     ? taskTypes.find((t) => String(t.typeId) === String(typeFilter))?.typeName || typeFilter
     : '';
+  const filteredEmployeesForBoD = deptFilter
+    ? employees.filter((emp) => !emp.dept || emp.dept === deptFilter)
+    : employees;
+  const boDEmployeeFilterOptions = filteredEmployeesForBoD.map((emp) => ({
+    value: emp.id,
+    label: emp.name,
+    sublabel: emp.dept ? `${emp.id} • ${emp.dept}` : emp.id,
+    searchText: `${emp.id} ${emp.name} ${emp.firstName || ''} ${emp.dept || ''}`,
+  }));
 
   return (
     <div className="w-full max-w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-      {/* Page Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
+      {/* Page Header & Controls — single line on desktop */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between lg:flex-nowrap gap-3">
+        <div className="shrink-0">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
             Danh sách công việc
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 mt-1 whitespace-nowrap">
             Quản lý và giám sát tất cả các Task công việc trong hệ thống.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 sm:flex-none sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div
+          data-testid="tasks-header-controls"
+          className="flex flex-wrap lg:flex-nowrap items-center gap-2 min-w-0"
+        >
+          {isBoD && (
+            <>
+              <div className="relative min-w-0">
+                <Building2
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label="Lọc theo bộ phận"
+                  value={deptFilter}
+                  onChange={handleDeptFilterChange}
+                  className="w-36 xl:w-40 pl-8 pr-6 py-2 text-xs xl:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer truncate"
+                >
+                  {TASK_DEPT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative min-w-0">
+                <SearchableSelect
+                  ariaLabel="Lọc theo nhân viên"
+                  options={boDEmployeeFilterOptions}
+                  value={assigneeFilter}
+                  onChange={handleAssigneeFilterChange}
+                  placeholder="Tất cả nhân viên"
+                  searchPlaceholder="Tìm nhanh nhân viên..."
+                  emptyText="Không tìm thấy nhân viên"
+                  allowClear={true}
+                  clearLabel="Tất cả nhân viên"
+                  leftIcon={<Filter className="w-3.5 h-3.5 text-slate-400" />}
+                  className="w-40 xl:w-44"
+                  triggerClassName="!bg-white !py-2 !text-xs xl:!text-sm font-medium shadow-sm"
+                  placeholderClassName="text-slate-700 font-medium"
+                  dropdownClassName="min-w-[240px]"
+                />
+              </div>
+            </>
+          )}
+
+          <div className="relative flex-1 sm:flex-none sm:w-36 xl:w-48 min-w-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm theo ID, tên..."
               aria-label="Tìm kiếm công việc"
-              className="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="w-full pl-8 pr-3 py-2 text-xs xl:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
           </div>
 
@@ -398,7 +550,7 @@ function TasksPageContent() {
             onClick={triggerRefresh}
             aria-label="Làm mới danh sách"
             title="Làm mới danh sách"
-            className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
@@ -406,10 +558,10 @@ function TasksPageContent() {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs xl:text-sm font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Plus className="w-4 h-4" />
-            Tạo công việc
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Tạo công việc</span>
           </button>
         </div>
       </div>
@@ -432,6 +584,15 @@ function TasksPageContent() {
             Thử lại
           </button>
         </div>
+      )}
+
+      {/* Exclusive Top 3 Overloaded & Idle Cards for BoD BLC-001 ONLY */}
+      {showTopWorkloadCards && (
+        <BoDWorkloadCards
+          workloadSummary={meta.workloadSummary}
+          selectedAssignee={assigneeFilter}
+          onSelectEmployee={handleSelectWorkloadEmployee}
+        />
       )}
 
       {/* 5 Tabs Bar + My Tasks Filter */}
@@ -544,6 +705,8 @@ function TasksPageContent() {
         currentUser={currentUser}
         isLoading={isLoading}
         error={loadError}
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
         onRetry={triggerRefresh}
         onSort={handleSort}
         onPageChange={setPage}

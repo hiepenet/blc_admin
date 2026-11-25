@@ -13,6 +13,7 @@ import { MainLayout } from '../layouts/MainLayout.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
 import TasksPage from '../features/tasks/pages/TasksPage.jsx';
 import IssuesPage from '../features/issues/pages/IssuesPage.jsx';
+import OffRequestsPage from '../features/offRequests/pages/OffRequestsPage.jsx';
 import UsersPage from '../features/users/pages/UsersPage.jsx';
 
 configureToastDurations();
@@ -48,6 +49,7 @@ export default function App() {
               <Route path="/dashboard" element={<Navigate to="/" replace />} />
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/issues" element={<IssuesPage />} />
+              <Route path="/off-requests" element={<OffRequestsPage />} />
               <Route element={<RoleProtectedRoute allowedRoles={['BoD']} />}>
                 <Route path="/users" element={<UsersPage />} />
               </Route>

@@ -4,11 +4,17 @@ import {
   USER_MINI_SELECT,
   extractActorId,
   isDraftVisibleToActor,
+  isTopWorkloadBoDUser,
   buildVisibleTaskWhere,
   buildMineWhere,
   combineWhere,
 } from '../tasks/tasks.service.js';
 import { buildMineIssueWhere, ISSUE_INCLUDE } from '../issues/issues.service.js';
+import {
+  computeUserLeaveSummary,
+  calculateEffectiveOffDays,
+  canApproveOffRequest,
+} from '../offRequests/offRequests.service.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -264,9 +270,12 @@ export async function getDashboardSummary(actor, now = new Date()) {
     canApprove: canApproveTask(item, actor),
   }));
 
-  const assigneeIds = (topAssigneeGroups || [])
-    .map((row) => row?.assignee)
-    .filter((id) => typeof id === 'string' && id.trim().length > 0);
+  const canSeeProductivity = isTopWorkloadBoDUser(actor);
+  const assigneeIds = canSeeProductivity
+    ? (topAssigneeGroups || [])
+        .map((row) => row?.assignee)
+        .filter((id) => typeof id === 'string' && id.trim().length > 0)
+    : [];
 
   const performerUsers =
     assigneeIds.length > 0
@@ -277,22 +286,30 @@ export async function getDashboardSummary(actor, now = new Date()) {
       : [];
   const performerMap = new Map((performerUsers || []).map((u) => [u.id, u]));
 
-  const topPerformers = (topAssigneeGroups || [])
-    .filter((row) => typeof row?.assignee === 'string' && row.assignee.trim().length > 0)
-    .map((row, idx) => {
-      const user = performerMap.get(row.assignee);
-      const name = user?.name || row.assignee;
-      const firstName = user?.firstName ?? null;
-      const completedCount = Number(row?._count?.id ?? row?._count?._all ?? 0);
-      return {
-        rank: idx + 1,
-        userId: row.assignee,
-        name,
-        firstName,
-        avatarLabel: getAvatarShortLabel(name, firstName),
-        completedCount,
-      };
-    });
+  const topPerformers = canSeeProductivity
+    ? (topAssigneeGroups || [])
+        .filter((row) => typeof row?.assignee === 'string' && row.assignee.trim().length > 0)
+        .map((row, idx) => {
+          const user = performerMap.get(row.assignee);
+          const name = user?.name || row.assignee;
+          const firstName = user?.firstName ?? null;
+          const completedCount = Number(row?._count?.id ?? row?._count?._all ?? 0);
+          return {
+            rank: idx + 1,
+            userId: row.assignee,
+            name,
+            firstName,
+            avatarLabel: getAvatarShortLabel(name, firstName),
+            completedCount,
+          };
+        })
+    : [];
+
+  const leaveStats = await computeUserLeaveSummary(
+    actorId,
+    currentUser?.maxOffDays ?? 12,
+    now
+  );
 
   return {
     kpis: {
@@ -309,9 +326,9 @@ export async function getDashboardSummary(actor, now = new Date()) {
     },
     topPerformers,
     leaveSummary: {
-      usedThisYear: 0,
-      maxOffDays: currentUser?.maxOffDays ?? 12,
-      usedThisMonth: 0,
+      usedThisYear: leaveStats.usedThisYear,
+      maxOffDays: leaveStats.maxOffDays,
+      usedThisMonth: leaveStats.usedThisMonth,
     },
   };
 }
@@ -408,6 +425,7 @@ export async function getUserNotifications(actor, now = new Date()) {
   const parsedNow = now instanceof Date ? now : new Date(now);
   const actorId = extractActorId(actor);
   const isBoD = actor?.role === 'BoD';
+  const isManager = actor?.role === 'Manager' && Boolean(actor?.dept);
 
   const vnNow = new Date(parsedNow.getTime() + UTC_PLUS_7_MS);
   const twoDaysLater = new Date(
@@ -427,7 +445,13 @@ export async function getUserNotifications(actor, now = new Date()) {
         buildMineIssueWhere(actorId)
       );
 
-  const [pendingApprovalRows, unresolvedIssueRows, relatedTaskRows] = await Promise.all([
+  const [
+    pendingApprovalRows,
+    unresolvedIssueRows,
+    relatedTaskRows,
+    pendingOffRequestRows,
+    rawHolidays,
+  ] = await Promise.all([
     isBoD || actorId
       ? prisma.task.findMany({
           where: isBoD
@@ -482,6 +506,25 @@ export async function getUserNotifications(actor, now = new Date()) {
           },
         })
       : Promise.resolve([]),
+    (isBoD || isManager) && typeof prisma.offRequest?.findMany === 'function'
+      ? prisma.offRequest.findMany({
+          where: isBoD
+            ? { status: 'Waiting' }
+            : {
+                status: 'Waiting',
+                deptId: actor.dept,
+                ...(actorId ? { userId: { not: actorId } } : {}),
+              },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+          include: {
+            requesterUser: { select: USER_MINI_SELECT },
+          },
+        })
+      : Promise.resolve([]),
+    (isBoD || isManager) && typeof prisma.settingsOffDate?.findMany === 'function'
+      ? prisma.settingsOffDate.findMany({ orderBy: { fromDate: 'asc' } })
+      : Promise.resolve([]),
   ]);
 
   const pendingTaskIds = new Set();
@@ -502,6 +545,34 @@ export async function getUserNotifications(actor, now = new Date()) {
       updatedAt: ts,
     };
   });
+
+  const pendingOffApprovalItems = [];
+  for (const req of pendingOffRequestRows || []) {
+    if (!req) continue;
+    const effectiveDays = calculateEffectiveOffDays(
+      {
+        offDatetime: req.offDatetime,
+        fromDate: req.offFromDatetime,
+        toDate: req.offToDatetime,
+      },
+      rawHolidays || []
+    );
+    if (!canApproveOffRequest(req, effectiveDays, actor)) continue;
+    const ts = toIsoTimestamp(req.createdAt, parsedNow);
+    pendingOffApprovalItems.push({
+      id: `off_pending_approval:${req.offId}`,
+      category: 'pending_approval',
+      entityType: 'off_request',
+      entityId: req.offId,
+      title: `Xin nghỉ phép (${effectiveDays} ngày): ${req.requesterUser?.name || req.userId}`,
+      subtitle: `Lý do: ${req.reason} • Phòng: ${req.deptId}`,
+      badgeLabel: 'Duyệt nghỉ phép',
+      severity: 'high',
+      targetPath: '/off-requests?status=Waiting',
+      timestamp: ts,
+      updatedAt: ts,
+    });
+  }
 
   const unresolvedIssueItems = (unresolvedIssueRows || []).map((iss) => {
     const ts = toIsoTimestamp(iss.updatedAt || iss.reportedAt, parsedNow);
@@ -577,6 +648,7 @@ export async function getUserNotifications(actor, now = new Date()) {
 
   const items = [
     ...pendingApprovalItems,
+    ...pendingOffApprovalItems,
     ...unresolvedIssueItems,
     ...urgentTaskItems,
     ...activeTaskItems,

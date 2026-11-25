@@ -56,6 +56,8 @@ export function TasksTable({
   currentUser = null,
   isLoading = false,
   error = '',
+  searchValue = '',
+  onSearchChange,
   onRetry,
   onSort,
   onPageChange,
@@ -124,11 +126,30 @@ export function TasksTable({
           <span>dòng</span>
         </div>
 
-        {total > 0 && (
-          <span className="text-xs font-medium text-slate-500">
-            Tổng cộng <span className="font-semibold text-slate-800">{total}</span> công việc
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-4">
+          {total > 0 && (
+            <span className="text-xs font-medium text-slate-500">
+              Tổng cộng <span className="font-semibold text-slate-800">{total}</span> công việc
+            </span>
+          )}
+
+          {onSearchChange && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="tasks-table-quick-search" className="text-sm text-slate-600 shrink-0">
+                Tìm kiếm:
+              </label>
+              <input
+                id="tasks-table-quick-search"
+                type="text"
+                value={searchValue}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Tìm kiếm công việc..."
+                aria-label="Tìm kiếm nhanh trong bảng công việc"
+                className="w-48 sm:w-56 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Full-Width Fixed Table (width == max_width, zero overflow) */}

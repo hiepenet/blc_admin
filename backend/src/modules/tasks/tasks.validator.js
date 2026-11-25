@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const TASK_PRIORITY_VALUES = ['Low', 'Medium', 'High', 'Urgent'];
 export const TASK_PRIORITY_GROUP_VALUES = ['all', 'high'];
+export const TASK_DEPT_VALUES = ['IT', 'Sale', 'Finance', 'BoD'];
 export const TASK_STATUS_VALUES = ['Draft', 'To_Do', 'In_Progress', 'Completed'];
 export const TASK_TAB_VALUES = ['all', 'urgentDue', 'inProgress', 'pending', 'completed'];
 export const TASK_SORT_BY_VALUES = [
@@ -113,6 +114,34 @@ export const listTasksQuerySchema = z.object({
         errorMap: () => ({ message: 'Nhóm độ ưu tiên không hợp lệ' }),
       })
       .default('all')
+  ),
+  dept: z.preprocess(
+    (val) => {
+      if (val === '' || val === null || val === undefined) return undefined;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '' || trimmed.toLowerCase() === 'all') return undefined;
+        return trimmed;
+      }
+      return val;
+    },
+    z
+      .enum(TASK_DEPT_VALUES, {
+        errorMap: () => ({ message: 'Bộ phận lọc không hợp lệ' }),
+      })
+      .optional()
+  ),
+  assignee: z.preprocess(
+    (val) => {
+      if (val === '' || val === null || val === undefined) return undefined;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '' || trimmed.toLowerCase() === 'all') return undefined;
+        return trimmed;
+      }
+      return val;
+    },
+    z.string().trim().max(20, 'Mã nhân viên lọc không hợp lệ').optional()
   ),
   search: z.preprocess(
     (val) => {

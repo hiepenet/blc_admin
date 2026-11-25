@@ -41,6 +41,12 @@ vi.mock('../../src/database/prisma.js', () => ({
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    offRequest: {
+      findMany: vi.fn(),
+    },
+    settingsOffDate: {
+      findMany: vi.fn(),
+    },
   },
 }));
 
@@ -293,7 +299,50 @@ describe('Dashboard API (/api/v1/dashboard)', () => {
       expect(pendingApprovals.items[1].canApprove).toBe(false); // supervisor is BLC-001
       expect(pendingApprovals.items[1].creatorUser).toBeNull();
 
-      expect(topPerformers).toEqual([
+      // Non-BLC-001 users do not receive topPerformers
+      expect(topPerformers).toEqual([]);
+
+      expect(leaveSummary).toEqual({
+        usedThisYear: 0,
+        maxOffDays: 15,
+        usedThisMonth: 0,
+      });
+    });
+
+    it('returns topPerformers ranking exclusively for BoD user with exact ID BLC-001', async () => {
+      const bodToken = createToken({ id: 'BLC-001', email: 'thinh@vietqr.vn', role: 'BoD', dept: 'BoD' });
+      prisma.user.findUnique
+        .mockResolvedValueOnce({ id: 'BLC-001', role: 'BoD', status: 'Active' })
+        .mockResolvedValueOnce({ id: 'BLC-001', maxOffDays: 12 });
+
+      prisma.issue.count.mockResolvedValueOnce(0);
+      prisma.task.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0);
+      prisma.taskType.findMany.mockResolvedValueOnce([]);
+      prisma.task.groupBy
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { assignee: 'BLC-003', _count: { id: 142 } },
+          { assignee: 'BLC-001', _count: { id: 140 } },
+        ]);
+      prisma.task.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+      prisma.user.findMany.mockResolvedValueOnce([
+        { id: 'BLC-003', name: 'Trường Đào', firstName: 'Trường' },
+        { id: 'BLC-001', name: 'Thịnh Nguyễn', firstName: 'Thịnh' },
+      ]);
+
+      const res = await request(app)
+        .get('/api/v1/dashboard/summary')
+        .set('Authorization', `Bearer ${bodToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.topPerformers).toEqual([
         {
           rank: 1,
           userId: 'BLC-003',
@@ -311,12 +360,6 @@ describe('Dashboard API (/api/v1/dashboard)', () => {
           completedCount: 140,
         },
       ]);
-
-      expect(leaveSummary).toEqual({
-        usedThisYear: 0,
-        maxOffDays: 15,
-        usedThisMonth: 0,
-      });
     });
 
     it('handles empty topPerformers without calling prisma.user.findMany and defaults maxOffDays to 12', async () => {
@@ -833,6 +876,59 @@ describe('Dashboard API (/api/v1/dashboard)', () => {
       expect(result.items[1].severity).toBe('normal');
       expect(result.items[3].badgeLabel).toBe('Chờ duyệt');
       expect(result.items[3].subtitle).toBe('Đang chờ phê duyệt • SysOps');
+    });
+
+    it('includes approvable pending off-requests in notifications for Manager (<= 1 day same dept) and BoD (all), with targetPath /off-requests?status=Waiting', async () => {
+      const itManager = { id: 'BLC-004', email: 'mgr@vietqr.vn', role: 'Manager', dept: 'IT' };
+      const now = new Date('2026-11-25T03:00:00.000Z');
+
+      prisma.task.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      prisma.issue.findMany.mockResolvedValueOnce([]);
+      prisma.settingsOffDate.findMany.mockResolvedValueOnce([]);
+      prisma.offRequest.findMany.mockResolvedValueOnce([
+        // 1-day request from IT Dev -> Manager can approve
+        {
+          offId: '20261125093012ABC',
+          userId: 'BLC-002',
+          deptId: 'IT',
+          offDatetime: 'Full',
+          offFromDatetime: new Date('2026-11-26T00:00:00.000Z'),
+          offToDatetime: new Date('2026-11-26T00:00:00.000Z'),
+          status: 'Waiting',
+          reason: 'Việc cá nhân/gia đình',
+          createdAt: new Date('2026-11-25T02:30:12.000Z'),
+          requesterUser: { id: 'BLC-002', name: 'Nguyễn Hoàng Hiệp', firstName: 'Hiệp', dept: 'IT', role: 'Dev' },
+        },
+        // 2-day request from IT Dev -> requires BoD, Manager cannot approve so filtered out
+        {
+          offId: '20261125093500XYZ',
+          userId: 'BLC-002',
+          deptId: 'IT',
+          offDatetime: 'Multi',
+          offFromDatetime: new Date('2026-11-25T00:00:00.000Z'),
+          offToDatetime: new Date('2026-11-26T00:00:00.000Z'),
+          status: 'Waiting',
+          reason: 'Du lịch',
+          createdAt: new Date('2026-11-25T02:35:00.000Z'),
+          requesterUser: { id: 'BLC-002', name: 'Nguyễn Hoàng Hiệp', firstName: 'Hiệp', dept: 'IT', role: 'Dev' },
+        },
+      ]);
+
+      const result = await getUserNotifications(itManager, now);
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toEqual({
+        id: 'off_pending_approval:20261125093012ABC',
+        category: 'pending_approval',
+        entityType: 'off_request',
+        entityId: '20261125093012ABC',
+        title: 'Xin nghỉ phép (1 ngày): Nguyễn Hoàng Hiệp',
+        subtitle: 'Lý do: Việc cá nhân/gia đình • Phòng: IT',
+        badgeLabel: 'Duyệt nghỉ phép',
+        severity: 'high',
+        targetPath: '/off-requests?status=Waiting',
+        timestamp: '2026-11-25T02:30:12.000Z',
+        updatedAt: '2026-11-25T02:30:12.000Z',
+      });
     });
   });
 });

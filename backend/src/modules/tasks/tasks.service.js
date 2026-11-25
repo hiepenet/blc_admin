@@ -43,6 +43,15 @@ export function isTaskRelatedUser(task, actor) {
   );
 }
 
+export function isTopWorkloadBoDUser(actor) {
+  return Boolean(
+    actor &&
+      typeof actor === 'object' &&
+      actor.role === 'BoD' &&
+      extractActorId(actor) === 'BLC-001'
+  );
+}
+
 export const USER_MINI_SELECT = {
   id: true,
   name: true,
@@ -298,11 +307,99 @@ export async function computeTaskCounts(baseWhere = {}, urgentDueWhere = buildUr
   };
 }
 
+export async function computeITWorkloadSummary(now = new Date()) {
+  if (
+    typeof prisma.user?.findMany !== 'function' ||
+    typeof prisma.task?.findMany !== 'function'
+  ) {
+    return { overloaded: [], idle: [] };
+  }
+
+  const itUsers =
+    (await prisma.user.findMany({
+      where: { dept: 'IT', status: 'Active' },
+      orderBy: { id: 'asc' },
+      select: USER_MINI_SELECT,
+    })) || [];
+
+  if (!Array.isArray(itUsers) || itUsers.length === 0) {
+    return { overloaded: [], idle: [] };
+  }
+
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const itUserIds = itUsers.map((u) => u.id);
+
+  const workloadTasks =
+    (await prisma.task.findMany({
+      where: {
+        assignee: { in: itUserIds },
+        OR: [
+          { status: 'In_Progress' },
+          { status: 'Completed', updatedAt: { gte: sevenDaysAgo } },
+        ],
+      },
+      select: {
+        assignee: true,
+        status: true,
+        updatedAt: true,
+      },
+    })) || [];
+
+  const stats = itUsers.map((user) => {
+    let inProgressCount = 0;
+    let completedLast7DaysCount = 0;
+
+    for (const task of workloadTasks) {
+      if (task.assignee !== user.id) continue;
+      if (task.status === 'In_Progress') {
+        inProgressCount += 1;
+      } else if (
+        task.status === 'Completed' &&
+        (!task.updatedAt || new Date(task.updatedAt) >= sevenDaysAgo)
+      ) {
+        completedLast7DaysCount += 1;
+      }
+    }
+
+    return {
+      id: user.id,
+      name: user.name,
+      firstName: user.firstName,
+      dept: user.dept,
+      role: user.role,
+      inProgressCount,
+      completedLast7DaysCount,
+    };
+  });
+
+  const overloaded = [...stats]
+    .sort(
+      (a, b) =>
+        b.inProgressCount - a.inProgressCount ||
+        b.completedLast7DaysCount - a.completedLast7DaysCount ||
+        a.id.localeCompare(b.id)
+    )
+    .slice(0, 3);
+
+  const idle = [...stats]
+    .sort(
+      (a, b) =>
+        a.inProgressCount - b.inProgressCount ||
+        a.completedLast7DaysCount - b.completedLast7DaysCount ||
+        a.id.localeCompare(b.id)
+    )
+    .slice(0, 3);
+
+  return { overloaded, idle };
+}
+
 export async function listTasks(
   {
     tab = 'all',
     type,
     priorityGroup = 'all',
+    dept,
+    assignee,
     search,
     page = 1,
     limit = 10,
@@ -313,12 +410,22 @@ export async function listTasks(
   actor = null
 ) {
   const actorId = extractActorId(actor);
+  const isBoD = actor?.role === 'BoD';
   const urgentDueWhere = buildUrgentDueWhere();
   const visibleWhere = buildVisibleTaskWhere(actorId);
   const mineWhere = mine && actorId ? buildMineWhere(actorId) : {};
   const typeWhere = type ? { type } : {};
   const priorityGroupWhere = buildPriorityGroupWhere(priorityGroup);
-  const baseWhere = combineWhere(visibleWhere, mineWhere, typeWhere, priorityGroupWhere);
+  const deptWhere = isBoD && dept ? { assigneeUser: { is: { dept } } } : {};
+  const assigneeWhere = isBoD && assignee ? { assignee } : {};
+  const baseWhere = combineWhere(
+    visibleWhere,
+    mineWhere,
+    typeWhere,
+    priorityGroupWhere,
+    deptWhere,
+    assigneeWhere
+  );
   const tabWhere = buildTabWhere(tab, urgentDueWhere);
 
   const searchWhere = search
@@ -349,6 +456,9 @@ export async function listTasks(
   ]);
 
   const items = await enrichCollaborators(rows);
+  const workloadSummary = isTopWorkloadBoDUser(actor)
+    ? await computeITWorkloadSummary()
+    : null;
 
   return {
     items,
@@ -358,6 +468,7 @@ export async function listTasks(
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
       counts,
+      workloadSummary,
     },
   };
 }

@@ -385,4 +385,39 @@ describe('DashboardPage', () => {
     expect(billCardLink).toHaveAttribute('href', '/tasks?type=Bill');
     expect(devOpsCardLink).toHaveAttribute('href', '/tasks?type=DevOps%20-%20CI%2FCD');
   });
+
+  it('hides XẾP HẠNG NĂNG SUẤT (TOP 5) section for non-BLC-001 users (including other BoD IDs and Dev users)', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        id: 'BLC-002',
+        name: 'Hiệp Nguyễn',
+        firstName: 'Hiệp',
+        role: 'Dev',
+        dept: 'IT',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    const { unmount } = renderPage();
+    expect(await screen.findByText('Lỗi chưa xử lý')).toBeInTheDocument();
+    expect(screen.queryByText(/XẾP HẠNG NĂNG SUẤT \(TOP 5\)/i)).not.toBeInTheDocument();
+    unmount();
+
+    useAuth.mockReturnValue({
+      user: {
+        id: 'BLC-009',
+        name: 'Other BoD',
+        firstName: 'Other',
+        role: 'BoD',
+        dept: 'BoD',
+      },
+      isAuthenticated: true,
+      isLoading: false,
+    });
+
+    renderPage();
+    expect(await screen.findByText('Lỗi chưa xử lý')).toBeInTheDocument();
+    expect(screen.queryByText(/XẾP HẠNG NĂNG SUẤT \(TOP 5\)/i)).not.toBeInTheDocument();
+  });
 });
