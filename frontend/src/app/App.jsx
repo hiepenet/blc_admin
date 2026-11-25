@@ -67,7 +67,12 @@ export default function App() {
                 </Route>
                 <Route
                   element={
-                    <RoleProtectedRoute allowedRoles={['BoD']} allowedUserIds={['BLC-001']} />
+                    // Chỉ BoD có id=BLC-001 mới được vào trang Năng suất (cần đủ cả role VÀ userId)
+                    <RoleProtectedRoute
+                      allowedRoles={['BoD']}
+                      allowedUserIds={['BLC-001']}
+                      requireAllConditions
+                    />
                   }
                 >
                   <Route path="/productivity" element={<ProductivityPage />} />

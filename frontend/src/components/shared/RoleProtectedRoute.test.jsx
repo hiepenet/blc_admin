@@ -13,7 +13,8 @@ function renderWithRouter(
   initialEntry = '/users',
   allowedRoles = ['BoD'],
   allowedUserIds = [],
-  allowedDepts = []
+  allowedDepts = [],
+  requireAllConditions = false
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
@@ -26,6 +27,7 @@ function renderWithRouter(
               allowedRoles={allowedRoles}
               allowedDepts={allowedDepts}
               allowedUserIds={allowedUserIds}
+              requireAllConditions={requireAllConditions}
             />
           }
         >
@@ -170,5 +172,63 @@ describe('RoleProtectedRoute', () => {
     renderWithRouter('/customers', ['BoD', 'Sale', 'Finance'], [], ['Sale', 'Finance']);
     expect(screen.queryByText('Customers Management Content')).not.toBeInTheDocument();
     expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
+  });
+
+  describe('requireAllConditions=true (AND mode — dùng cho /productivity)', () => {
+    it('cho phép khi role=BoD VÀ id=BLC-001', () => {
+      useAuth.mockReturnValue({
+        user: { id: 'BLC-001', name: 'Thinh BoD', role: 'BoD' },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+
+      renderWithRouter('/productivity', ['BoD'], ['BLC-001'], [], true);
+
+      expect(screen.getByText('Productivity Leaderboard Content')).toBeInTheDocument();
+      expect(screen.queryByText(/Không có quyền truy cập/i)).not.toBeInTheDocument();
+    });
+
+    it('chặn khi role=BoD nhưng id khác BLC-001', () => {
+      useAuth.mockReturnValue({
+        user: { id: 'BLC-002', name: 'Other BoD', role: 'BoD' },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+
+      renderWithRouter('/productivity', ['BoD'], ['BLC-001'], [], true);
+
+      expect(screen.queryByText('Productivity Leaderboard Content')).not.toBeInTheDocument();
+      expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
+    });
+
+    it('chặn khi id=BLC-001 nhưng role không phải BoD', () => {
+      useAuth.mockReturnValue({
+        user: { id: 'BLC-001', name: 'Role Mismatch', role: 'Dev' },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+
+      renderWithRouter('/productivity', ['BoD'], ['BLC-001'], [], true);
+
+      expect(screen.queryByText('Productivity Leaderboard Content')).not.toBeInTheDocument();
+      expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
+    });
+
+    it('chặn khi id giả mạo có dạng tương tự (BLC_001, blc-001)', () => {
+      const spoofedUsers = [
+        { id: 'BLC_001', role: 'BoD' },   // underscore thay dấu gạch ngang
+        { id: 'blc-001', role: 'BoD' },   // chữ thường
+        { id: 'BLC-0001', role: 'BoD' },  // thêm số 0
+        { id: 'BLC-01', role: 'BoD' },    // thiếu số 0
+      ];
+
+      for (const candidate of spoofedUsers) {
+        useAuth.mockReturnValue({ user: candidate, isAuthenticated: true, isLoading: false });
+        const { unmount } = renderWithRouter('/productivity', ['BoD'], ['BLC-001'], [], true);
+        expect(screen.queryByText('Productivity Leaderboard Content')).not.toBeInTheDocument();
+        expect(screen.getByText(/403 Forbidden/i)).toBeInTheDocument();
+        unmount();
+      }
+    });
   });
 });

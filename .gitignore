@@ -1,4 +1,13 @@
 # ==========================================
+# AI Agent & Tooling (not part of the website)
+# ==========================================
+.agents/
+.superpowers/
+rules/
+skills/
+docs/superpowers/
+
+# ==========================================
 # Dependencies
 # ==========================================
 node_modules/
