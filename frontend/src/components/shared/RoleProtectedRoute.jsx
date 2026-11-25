@@ -3,7 +3,11 @@ import { Navigate, Outlet, Link } from 'react-router-dom';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext.jsx';
 
-export function RoleProtectedRoute({ allowedRoles = [], allowedUserIds = [] }) {
+export function RoleProtectedRoute({
+  allowedRoles = [],
+  allowedDepts = [],
+  allowedUserIds = [],
+}) {
   const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -22,14 +26,19 @@ export function RoleProtectedRoute({ allowedRoles = [], allowedUserIds = [] }) {
     return <Navigate to="/login" replace />;
   }
 
-  const hasAllowedRole = allowedRoles.length === 0 || allowedRoles.includes(user?.role);
+  const hasRoleOrDeptRule =
+    (Array.isArray(allowedRoles) && allowedRoles.length > 0) ||
+    (Array.isArray(allowedDepts) && allowedDepts.length > 0);
+  const matchesRole = Array.isArray(allowedRoles) && allowedRoles.includes(user?.role);
+  const matchesDept = Array.isArray(allowedDepts) && allowedDepts.includes(user?.dept);
+  const hasAllowedRoleOrDept = !hasRoleOrDeptRule || matchesRole || matchesDept;
   const normalizedUserId = String(user?.id || '').trim();
   const hasAllowedUserId =
     !Array.isArray(allowedUserIds) ||
     allowedUserIds.length === 0 ||
     allowedUserIds.includes(normalizedUserId);
 
-  if (!hasAllowedRole || !hasAllowedUserId) {
+  if (!hasAllowedRoleOrDept || !hasAllowedUserId) {
     return (
       <div className="p-6 md:p-8 flex items-center justify-center min-h-[70vh]">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
