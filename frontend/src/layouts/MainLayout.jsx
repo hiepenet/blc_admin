@@ -111,7 +111,7 @@ export function MainLayout() {
   return (
     <div className="min-h-screen md:h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row overflow-x-hidden md:overflow-hidden">
       {/* Sidebar — fixed viewport height on desktop */}
-      <aside className="w-full md:w-64 md:h-screen md:sticky md:top-0 bg-slate-900 text-slate-100 flex flex-col p-4 shadow-lg shrink-0 overflow-y-auto">
+      <aside className="w-full md:w-64 md:h-screen md:sticky md:top-0 md:z-10 bg-slate-900 text-slate-100 flex flex-col p-4 shadow-lg shrink-0 overflow-y-auto">
         <div className="flex items-center gap-3 px-3 py-4 border-b border-slate-800 shrink-0">
           <ShieldCheck className="w-8 h-8 text-blue-400 shrink-0" />
           <div>

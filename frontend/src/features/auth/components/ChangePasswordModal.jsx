@@ -5,6 +5,7 @@ import { Lock, Eye, EyeOff, Loader2, AlertCircle, X, KeyRound } from 'lucide-rea
 import { toast } from 'sonner';
 import { changePasswordSchema } from '../schemas/changePasswordSchema.js';
 import { changePasswordApi } from '../api/authApi.js';
+import { ModalPortal } from '../../../components/ui/ModalPortal.jsx';
 
 export function ChangePasswordModal({ isOpen, onClose }) {
   const [showCurrent, setShowCurrent] = useState(false);
@@ -64,8 +65,9 @@ export function ChangePasswordModal({ isOpen, onClose }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) {
           onClose();
@@ -250,7 +252,8 @@ export function ChangePasswordModal({ isOpen, onClose }) {
           </div>
         </form>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }
 

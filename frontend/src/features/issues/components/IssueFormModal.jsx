@@ -26,6 +26,7 @@ import { IssueImageUploader } from './IssueImageUploader.jsx';
 import { SearchableSelect } from '../../../components/ui/SearchableSelect.jsx';
 import { MultiSearchableSelect } from '../../../components/ui/MultiSearchableSelect.jsx';
 import { RichTextEditor } from '../../../components/ui/RichTextEditor.jsx';
+import { ModalPortal } from '../../../components/ui/ModalPortal.jsx';
 import { normalizeDescriptionForEditor, isRichTextEmpty } from '../../../utils/richText.js';
 
 function buildCreateDefaults(currentUser) {
@@ -301,8 +302,9 @@ export function IssueFormModal({
   const reportedAtLabel = formatDateTimeHM_DMY(loadedIssue?.reportedAt) || '—';
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (
           e.target === e.currentTarget &&
@@ -912,7 +914,8 @@ export function IssueFormModal({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </ModalPortal>
   );
 }
 

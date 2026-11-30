@@ -94,7 +94,7 @@ describe('DashboardPage & MainLayout', () => {
   });
 
   it('opens the Change Password dialog when clicking Đổi mật khẩu', () => {
-    renderDashboardInLayout();
+    const { container } = renderDashboardInLayout();
 
     fireEvent.click(screen.getByRole('button', { name: /Menu tài khoản/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Đổi mật khẩu/i }));
@@ -103,6 +103,12 @@ describe('DashboardPage & MainLayout', () => {
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: /Đổi mật khẩu/i })).toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    const header = container.querySelector('header');
+    const aside = container.querySelector('aside');
+    expect(header.contains(dialog)).toBe(false);
+    expect(aside.contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
   });
 
   it('calls logout() when clicking Đăng xuất', () => {
@@ -269,7 +275,7 @@ describe('DashboardPage & MainLayout', () => {
   });
 
   it('renders the Top Header Tạo mới quick-create button next to the notification bell and opens Task or Issue creation modals', async () => {
-    renderDashboardInLayout();
+    const { container } = renderDashboardInLayout();
 
     const quickCreateBtn = screen.getByRole('button', { name: /Tạo mới nhanh/i });
     expect(quickCreateBtn).toBeInTheDocument();
@@ -288,6 +294,14 @@ describe('DashboardPage & MainLayout', () => {
     fireEvent.click(createTaskItem);
     const taskDialog = await screen.findByRole('dialog');
     expect(within(taskDialog).getByRole('heading', { name: /Tạo công việc mới/i })).toBeInTheDocument();
+
+    const header = container.querySelector('header');
+    const aside = container.querySelector('aside');
+    expect(header.contains(taskDialog)).toBe(false);
+    expect(aside.contains(taskDialog)).toBe(false);
+    expect(taskDialog.closest('header')).toBeNull();
+    expect(taskDialog.parentElement?.parentElement).toBe(document.body);
+
     fireEvent.click(within(taskDialog).getByRole('button', { name: /^Hủy$/i }));
 
     // Re-open menu and click Báo cáo lỗi / Sự cố -> opens IssueFormModal dialog
@@ -295,5 +309,10 @@ describe('DashboardPage & MainLayout', () => {
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Báo cáo lỗi \/ Sự cố/i }));
     const issueDialog = await screen.findByRole('dialog');
     expect(within(issueDialog).getByRole('heading', { name: /Báo cáo Issue \/ Bug/i })).toBeInTheDocument();
+
+    expect(header.contains(issueDialog)).toBe(false);
+    expect(aside.contains(issueDialog)).toBe(false);
+    expect(issueDialog.closest('header')).toBeNull();
+    expect(issueDialog.parentElement?.parentElement).toBe(document.body);
   });
 });

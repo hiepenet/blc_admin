@@ -280,4 +280,24 @@ describe('MainLayout route suspense boundary & preloading', () => {
     expect(spies.offRequests).toHaveBeenCalledTimes(1);
     expect(spies.settings).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps explicit desktop stacking order with sidebar (md:z-10) below header (z-20)', () => {
+    const { container } = render(
+      <MemoryRouter
+        initialEntries={['/']}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<div>Home</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const aside = container.querySelector('aside');
+    const header = container.querySelector('header');
+    expect(aside.className).toContain('md:z-10');
+    expect(header.className).toContain('z-20');
+  });
 });
