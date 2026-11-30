@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -10,8 +10,8 @@ import {
   ChevronRight,
   LogOut,
   Trophy,
-  Building2,
   Settings,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext.jsx';
 import { UserMenuDropdown } from '../features/auth/components/UserMenuDropdown.jsx';
@@ -20,7 +20,7 @@ import { NotificationBellDropdown } from '../features/dashboard/components/Notif
 import { HeaderQuickCreateMenu } from './HeaderQuickCreateMenu.jsx';
 import { getRoleLabel } from '../features/users/constants/userOptions.js';
 import { isTopWorkloadBoDUser } from '../features/tasks/constants/taskOptions.js';
-import { canAccessCustomersPage } from '../features/customers/constants/customerOptions.js';
+import { preloadRouteByPath, preloadPermittedRoutes } from '../app/routePages.js';
 
 const UTC_PLUS_7_MS = 7 * 60 * 60 * 1000;
 const VN_WEEKDAYS = [
@@ -62,6 +62,45 @@ export function MainLayout() {
   const currentPageTitle = getPageTitleForPath(location.pathname);
   const vnDateLabel = formatVNHeaderDate();
 
+  useEffect(() => {
+    if (!user || import.meta.env.MODE === 'test') {
+      return undefined;
+    }
+
+    const triggerPreload = () => {
+      preloadPermittedRoutes(user);
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(triggerPreload, { timeout: 1000 });
+      return () => {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleId);
+        }
+      };
+    }
+
+    const timeoutId = window.setTimeout(triggerPreload, 150);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [user]);
+
+  const navItems = [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/tasks', label: 'Danh sách công việc', icon: ClipboardList },
+    { to: '/issues', label: 'Báo cáo lỗi & Sự cố', icon: Bug },
+    {
+      to: '/productivity',
+      label: 'Năng suất',
+      icon: Trophy,
+      visible: isTopWorkloadBoDUser(user),
+    },
+    { to: '/users', label: 'Nhân viên', icon: Users, visible: isBoD },
+    { to: '/off-requests', label: 'Yêu cầu - Đề nghị', icon: CalendarDays },
+    { to: '/settings', label: 'Cài đặt', icon: Settings },
+  ];
+
   const navLinkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-colors ${
       isActive
@@ -82,44 +121,21 @@ export function MainLayout() {
         </div>
 
         <nav aria-label="Điều hướng chính" className="mt-6 flex flex-col gap-1 flex-1 overflow-y-auto">
-          <NavLink to="/" end className={navLinkClass}>
-            <LayoutDashboard className="w-5 h-5 shrink-0" />
-            Dashboard
-          </NavLink>
-
-          <NavLink to="/tasks" className={navLinkClass}>
-            <ClipboardList className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Danh sách công việc
-          </NavLink>
-
-          <NavLink to="/issues" className={navLinkClass}>
-            <Bug className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Báo cáo lỗi &amp; Sự cố
-          </NavLink>
-
-          {isTopWorkloadBoDUser(user) && (
-            <NavLink to="/productivity" className={navLinkClass}>
-              <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
-              Năng suất
-            </NavLink>
-          )}
-
-          {isBoD && (
-            <NavLink to="/users" className={navLinkClass}>
-              <Users className="w-5 h-5 shrink-0" />
-              Nhân viên
-            </NavLink>
-          )}
-          
-          <NavLink to="/off-requests" className={navLinkClass}>
-            <CalendarDays className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Yêu cầu - Đề nghị
-          </NavLink>
-
-          <NavLink to="/settings" className={navLinkClass}>
-            <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
-            Cài đặt
-          </NavLink>
+          {navItems
+            .filter((item) => item.visible !== false)
+            .map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={navLinkClass}
+                onMouseEnter={() => preloadRouteByPath(to)}
+                onFocus={() => preloadRouteByPath(to)}
+              >
+                <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
         </nav>
 
         {/* User Card in Sidebar Bottom */}
@@ -150,7 +166,7 @@ export function MainLayout() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto [scrollbar-gutter:stable]">
         {/* Top Navbar */}
         <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-sm shrink-0 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
@@ -195,7 +211,19 @@ export function MainLayout() {
         {/* Page Outlet */}
         <main className="flex-1 min-w-0 flex flex-col justify-between">
           <div className="flex-1 min-w-0">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-sm font-medium text-slate-500"
+                >
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" aria-hidden="true" />
+                  <span>Đang tải trang...</span>
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
 
           {!location.pathname.startsWith('/settings') &&

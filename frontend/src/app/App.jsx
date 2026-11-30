@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { Loader2 } from 'lucide-react';
 import {
   configureToastDurations,
   TOAST_SUCCESS_DURATION_MS,
@@ -10,20 +11,21 @@ import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { ProtectedRoute } from '../components/shared/ProtectedRoute.jsx';
 import { RoleProtectedRoute } from '../components/shared/RoleProtectedRoute.jsx';
 import { MainLayout } from '../layouts/MainLayout.jsx';
-
-const DashboardPage = lazy(() => import('../pages/DashboardPage.jsx'));
-const TasksPage = lazy(() => import('../features/tasks/pages/TasksPage.jsx'));
-const IssuesPage = lazy(() => import('../features/issues/pages/IssuesPage.jsx'));
-const OffRequestsPage = lazy(() => import('../features/offRequests/pages/OffRequestsPage.jsx'));
-const UsersPage = lazy(() => import('../features/users/pages/UsersPage.jsx'));
-const ProductivityPage = lazy(() => import('../features/productivity/pages/ProductivityPage.jsx'));
-const SettingsPage = lazy(() => import('../features/settings/pages/SettingsPage.jsx'));
+import {
+  DashboardPage,
+  TasksPage,
+  IssuesPage,
+  OffRequestsPage,
+  UsersPage,
+  ProductivityPage,
+  SettingsPage,
+} from './routePages.js';
 
 configureToastDurations();
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <Toaster
           position="top-right"
@@ -46,8 +48,12 @@ export default function App() {
         />
         <Suspense
           fallback={
-            <div className="min-h-[60vh] flex items-center justify-center text-sm font-medium text-slate-500">
-              Đang tải trang...
+            <div
+              role="status"
+              className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-2 text-sm font-medium text-slate-500"
+            >
+              <Loader2 className="w-6 h-6 animate-spin text-blue-600" aria-hidden="true" />
+              <span>Đang tải trang...</span>
             </div>
           }
         >

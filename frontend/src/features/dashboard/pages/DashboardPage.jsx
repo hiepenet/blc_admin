@@ -172,13 +172,6 @@ export default function DashboardPage() {
       {/* 5. Leave Statistics */}
       <LeaveStatsSection leaveSummary={summary?.leaveSummary} />
 
-      {/* Footer */}
-      <footer className="pt-6 pb-2 border-t border-slate-200/80 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          CÔNG TY CỔ PHẦN BLUECOM VIỆT NAM © 2026
-        </p>
-      </footer>
-
       {/* Read-only Quick Detail Modal for Pending Approval Tasks */}
       {inspectTaskId && (
         <TaskFormModal

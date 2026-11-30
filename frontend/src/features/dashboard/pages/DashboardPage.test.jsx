@@ -227,12 +227,13 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Trường Đào')).toBeInTheDocument();
     expect(screen.getByText('142 hoàn thành')).toBeInTheDocument();
 
-    // 5. Leave stats section & footer
+    // 5. Leave stats section (footer is owned by MainLayout, not duplicated here)
     expect(screen.getByText(/THỐNG KÊ NGHỈ PHÉP/i)).toBeInTheDocument();
     expect(screen.getByText(/PHÉP NĂM CỦA TÔI/i)).toBeInTheDocument();
     expect(screen.getByText('0 / 12 ngày')).toBeInTheDocument();
     expect(screen.getByText('Tháng này: 0 ngày')).toBeInTheDocument();
-    expect(screen.getByText(/CÔNG TY CỔ PHẦN BLUECOM VIỆT NAM © 2026/i)).toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(screen.queryByText(/CÔNG TY CỔ PHẦN BLUECOM VIỆT NAM/i)).not.toBeInTheDocument();
   });
 
   it('opens read-only TaskFormModal when clicking a pending approval task title', async () => {

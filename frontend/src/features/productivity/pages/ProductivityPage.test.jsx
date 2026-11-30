@@ -265,7 +265,7 @@ describe('Productivity Leaderboard (/productivity), MainLayout & TopPerformersSe
 
     // KPI Card 1: TOP NĂNG SUẤT
     expect(screen.getByText('TOP NĂNG SUẤT')).toBeInTheDocument();
-    expect(screen.getByText('Chỉ số PPI: 23.09')).toBeInTheDocument();
+    expect(await screen.findByText('Chỉ số PPI: 23.09')).toBeInTheDocument();
 
     // KPI Card 2: HIỆU SUẤT TRUNG BÌNH
     expect(screen.getByText('HIỆU SUẤT TRUNG BÌNH')).toBeInTheDocument();
