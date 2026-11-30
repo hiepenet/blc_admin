@@ -81,9 +81,6 @@
 
 ### 2.3 Ma trận phân quyền theo module
 
-> [!NOTE]
-> Bảng này đã được đối chiếu trực tiếp với source code (route handlers, service functions, middleware). Các cột "Người liên quan" = assignee + supervisor + creator + collaborator của entity đó.
-
 #### Dashboard
 
 | Hành động | BoD | Manager | Dev/Sale/IT_Support/Staff/Finance/Marketing |
@@ -883,41 +880,6 @@ Dữ liệu gốc 23 loại công việc (bảng `task_types`):
 | `DevOps - CI/CD` | Phát triển - Vận hành - CI/CD | Công việc về Phát triển - Vận hành và CI CD | P1 |
 | `Zalo Mini App` | Zalo Mini App | Dự án Zalo Mini App | P0 |
 | `Other` | Khác | Công việc khác | P0 |
-
----
-
-## 11. Roadmap & Tính năng chờ phát triển
-
-### 11.1 Ưu tiên Cao (P0)
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| **Chỉnh sửa thông tin cá nhân** | Cho phép user cập nhật phone, github, avatar từ trang Settings |
-| **Đổi mật khẩu tự phục vụ** | Modal đổi mật khẩu không cần BoD reset |
-| **Phân trang backend** | Tasks và Issues hiện tải all → cần cursor/page pagination |
-
-### 11.2 Ưu tiên Trung bình (P1)
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| **Email notification** | Gửi email khi task được duyệt, off request được phê duyệt |
-| **Filter nâng cao cho Task** | Lọc theo nhiều điều kiện kết hợp (type + priority + assignee) |
-| **Task comment/thread** | Cho phép thảo luận trong task |
-| **Issue SLA tracking** | Cảnh báo khi issue quá SLA hours |
-| **Export báo cáo** | Xuất Excel/PDF cho dashboard và productivity |
-| **Danh mục Doanh thu & Chi phí** | Các thẻ placeholder trong Settings |
-| **Thiết bị điểm danh** | Tích hợp quản lý thiết bị chấm công |
-
-### 11.3 Ưu tiên Thấp (P2)
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| **AI Smart Scores** | Tích hợp AI đánh giá chất lượng task (trường `AI_Smart_Scores` đã có) |
-| **Mobile responsive** | Tối ưu cho màn hình ≤ 768px |
-| **Dark mode** | Theme tối |
-| **Audit log** | Lịch sử thay đổi trên mỗi entity |
-| **Multi-language** | English version |
-| **Data Thu phí** | Kiểm tra dữ liệu thu phí từ hệ thống ngoài |
 
 ---
 
